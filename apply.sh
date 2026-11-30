@@ -100,7 +100,13 @@ if [ -d /home/shakil/Projects/calm-hackernews/.git ]; then
 else
   git clone https://github.com/therealshakil/calm-hackernews.git /home/shakil/Projects/calm-hackernews
 fi
+if [ -d /home/shakil/Projects/calm-github/.git ]; then
+  git -C /home/shakil/Projects/calm-github pull --ff-only
+else
+  git clone https://github.com/therealshakil/calm-github.git /home/shakil/Projects/calm-github
+fi
 ln -sf /home/shakil/Projects/calm-firefox/chrome/userContent.css /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/calm-firefox-content.css
 ln -sf /home/shakil/Projects/calm-hackernews/calm-hackernews.css /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/calm-hackernews.css
+ln -sf /home/shakil/Projects/calm-github/calm-github.css /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/calm-github.css
 rm -f /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/userContent.css
-printf '%s\n' "/* Written by calm-desktop's apply.sh. Firefox only follows imports inside this folder, so each sheet is a link here. */" '@import url("calm-firefox-content.css");' '@import url("calm-hackernews.css");' > /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/userContent.css
+printf '%s\n' "/* Written by calm-desktop's apply.sh. Firefox only follows imports inside this folder, so each sheet is a link here. */" '@import url("calm-firefox-content.css");' '@import url("calm-hackernews.css");' '@import url("calm-github.css");' > /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/userContent.css
