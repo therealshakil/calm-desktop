@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic calm-ai public status check
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=7min
+RandomizedDelaySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

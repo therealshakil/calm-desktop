@@ -1,0 +1,115 @@
+/* calm-ai: pure Atkinson Hyperlegible popover, zero transitions, zero bars. */
+
+.calm-ai-menu-item {
+    padding: 0;
+    margin: 0;
+    transition-duration: 0ms;
+}
+
+.calm-ai-menu-item:active,
+.calm-ai-menu-item:hover,
+.calm-ai-menu-item:focus {
+    background-color: transparent;
+}
+
+.calm-ai-box {
+    width: 272px;
+    padding: 10px 18px 10px;
+    font-family: "Atkinson Hyperlegible", sans-serif;
+    transition-duration: 0ms;
+}
+
+.calm-ai-offline {
+    font-size: 12px;
+    padding-bottom: 12px;
+}
+
+.calm-ai-provider {
+    padding-top: 0;
+}
+
+.calm-ai-provider-gap {
+    padding-top: 14px;
+}
+
+.calm-ai-provider-head {
+    padding-bottom: 4px;
+}
+
+.calm-ai-provider-name {
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.calm-ai-meta {
+    font-size: 12px;
+    padding-left: 12px;
+}
+
+.calm-ai-meta-clay {
+    font-size: 12px;
+    font-weight: bold;
+    padding-left: 12px;
+}
+
+.calm-ai-outage {
+    font-size: 12px;
+    padding-bottom: 6px;
+}
+
+.calm-ai-row {
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.calm-ai-label {
+    font-size: 13px;
+}
+
+.calm-ai-val {
+    font-size: 13px;
+    padding-left: 12px;
+}
+
+.calm-ai-val-clay {
+    font-size: 13px;
+    font-weight: bold;
+    padding-left: 12px;
+}
+
+.calm-ai-sessions {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top-width: 1px;
+}
+
+.calm-ai-session-proj {
+    font-size: 13px;
+}
+
+.calm-ai-session-meta {
+    font-size: 13px;
+    padding-left: 12px;
+}
+
+.calm-ai-session-waiting {
+    font-size: 13px;
+    font-weight: bold;
+    padding-left: 12px;
+}
+
+.calm-ai-empty-title {
+    font-size: 13.5px;
+    font-weight: bold;
+    padding-bottom: 4px;
+}
+
+.calm-ai-empty-body {
+    font-size: 12.5px;
+}
+
+.calm-ai-drawing {
+    width: 18px;
+    height: 18px;
+    transition-duration: 0ms;
+}

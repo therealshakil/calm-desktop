@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Still Vessel outage symbolic icon</title>
+  <path fill="currentColor" fill-rule="evenodd" d="M 24 68 C 24 56, 48 52, 128 52 C 208 52, 232 56, 232 68 C 232 130, 206 175, 168 189 L 166 200 C 166 205, 162 208, 156 208 H 100 C 94 208, 90 205, 90 200 L 88 189 C 50 175, 24 130, 24 68 Z M 46 78 C 46 70, 68 68, 128 68 C 188 68, 210 70, 210 78 C 209 124, 192 156, 168 168 C 152 174, 104 174, 88 168 C 64 156, 47 124, 46 78 Z"/>
+  <circle cx="128" cy="118" r="20" fill="currentColor"/>
+</svg>

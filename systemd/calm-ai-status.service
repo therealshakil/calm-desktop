@@ -1,0 +1,6 @@
+[Unit]
+Description=Refresh calm-ai public outage status and active-server agy usage
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /home/shakil/Projects/calm-desktop/calm-ai.py --poll

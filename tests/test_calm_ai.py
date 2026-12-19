@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Unit tests for calm-ai.py and calm-ai-hook.py (stdlib only)."""
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def load_mod(name, filename):
+    spec = importlib.util.spec_from_file_location(name, str(REPO / filename))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+calm_ai = load_mod("calm_ai", "calm-ai.py")
+calm_hook = load_mod("calm_ai_hook", "calm-ai-hook.py")
+
+
+class FakeResp:
+    def __init__(self, body, headers=None):
+        self._body = body
+        self.headers = headers or {}
+
+    def read(self):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class CalmAITests(unittest.TestCase):
+    def test_claude_limits_states_and_post_reset(self):
+        now = 1_766_000_000.0
+        limits = {
+            "updated_at": now - 7200,  # 2h ago -> stale meta
+            "rate_limits": {
+                "five_hour": {"used_percentage": 100.0, "resets_at": now + 1800},
+                "seven_day": {"used_percentage": 39.0, "resets_at": now + 86400},
+            },
+        }
+        p = calm_ai.build_claude_provider(limits, None, now)
+        self.assertEqual(p["meta"], "2h ago")
+        self.assertFalse(p["meta_clay"])
+        self.assertEqual(p["rows"][0]["tone"], "clay")
+        self.assertTrue(p["rows"][0]["val"].startswith("paused"))
+        self.assertEqual(p["rows"][1]["tone"], "normal")
+        self.assertTrue(p["rows"][1]["val"].startswith("61%"))
+
+        # Post-reset window must print "reset · next turn" in dim ink, never 100%.
+        reset_limits = {
+            "updated_at": now - 21600,
+            "rate_limits": {
+                "five_hour": {"used_percentage": 85.0, "resets_at": now - 60},
+            },
+        }
+        p2 = calm_ai.build_claude_provider(reset_limits, None, now)
+        self.assertEqual(p2["rows"][0]["val"], "reset · next turn")
+        self.assertEqual(p2["rows"][0]["tone"], "dim")
+
+    def test_agy_hides_untouched_3p_and_keeps_local_error_dim(self):
+        now = 1_766_000_000.0
+        payload = {
+            "command": {
+                "data": {
+                    "groups": [
+                        {
+                            "name": "Gemini Models",
+                            "buckets": [
+                                {"window": "5h", "remaining_fraction": 0.94, "reset_time": "2026-12-19T16:05:21Z"},
+                                {"window": "weekly", "remaining_fraction": 0.82, "reset_time": "2026-12-23T10:48:33Z"},
+                            ],
+                        },
+                        {
+                            "name": "Claude and GPT models",
+                            "buckets": [
+                                {"window": "5h", "remaining_fraction": 1.0},
+                                {"window": "weekly", "remaining_fraction": 1.0},
+                            ],
+                        },
+                    ]
+                }
+            }
+        }
+        p = calm_ai.build_agy_provider({"payload": payload, "updated_at": now}, None, now)
+        self.assertEqual([r["label"] for r in p["rows"]], ["5-hour", "Weekly"])
+        self.assertIsNone(p["meta"])
+
+        # Local check error stays dim unavailable, never clay Outage.
+        p_err = calm_ai.build_agy_provider({"local_error": "unavailable"}, None, now)
+        self.assertEqual(p_err["meta"], "unavailable")
+        self.assertFalse(p_err["meta_clay"])
+        st = calm_ai.build_state({"agy": {"local_error": "unavailable"}}, {}, [], {"claude": False, "agy": True}, now)
+        self.assertEqual(st["bar_state"], "offline")
+        self.assertFalse(st["bar_clay"])
+
+    def test_bar_precedence_and_waiting_never_clay(self):
+        now = 1_766_000_000.0
+        claude_ok = {
+            "updated_at": now,
+            "rate_limits": {"five_hour": {"used_percentage": 20.0, "resets_at": now + 3600}},
+        }
+        waiting_sess = [{"tool": "claude", "proj": "calm", "state": "waiting", "waiting": True}]
+
+        # Waiting session with healthy limits keeps bar monochrome steady!
+        st_wait = calm_ai.build_state({}, claude_ok, waiting_sess, {"claude": True, "agy": False}, now)
+        self.assertEqual(st_wait["bar_state"], "steady")
+        self.assertFalse(st_wait["bar_clay"])
+
+        # Low overrides steady.
+        claude_low = {
+            "updated_at": now,
+            "rate_limits": {"five_hour": {"used_percentage": 90.0, "resets_at": now + 3600}},
+        }
+        st_low = calm_ai.build_state({}, claude_low, waiting_sess, {"claude": True, "agy": False}, now)
+        self.assertEqual(st_low["bar_state"], "low")
+        self.assertTrue(st_low["bar_clay"])
+
+        # Confirmed outage overrides low.
+        st_out = calm_ai.build_state(
+            {"status": {"claude_outage": "Elevated errors"}},
+            claude_low,
+            waiting_sess,
+            {"claude": True, "agy": False},
+            now,
+        )
+        self.assertEqual(st_out["bar_state"], "outage")
+        self.assertTrue(st_out["bar_clay"])
+
+        # No detected tools -> calm empty state.
+        st_empty = calm_ai.build_state({}, {}, [], {"claude": False, "agy": False}, now)
+        self.assertEqual(st_empty["bar_state"], "offline")
+        self.assertFalse(st_empty["bar_clay"])
+        self.assertIsNotNone(st_empty["empty"])
+
+    def test_conditional_http_304_and_offline(self):
+        calls = []
+
+        def ok_open(req, timeout=8):
+            calls.append(dict(req.header_items()))
+            if len(calls) == 1:
+                body = json.dumps({"status": {"indicator": "none"}, "incidents": []}).encode()
+                return FakeResp(body, {"ETag": 'W/"abc"'})
+            raise urllib.error.HTTPError(req.full_url, 304, "Not Modified", {}, None)
+
+        res1, p1, m1 = calm_ai.fetch_json_conditional("https://example.test/s.json", {}, urlopen_fn=ok_open)
+        self.assertEqual(res1, "ok")
+        self.assertEqual(m1["etag"], 'W/"abc"')
+        self.assertIsNone(calm_ai.parse_claude_status(p1))
+
+        res2, p2, m2 = calm_ai.fetch_json_conditional("https://example.test/s.json", m1, urlopen_fn=ok_open)
+        self.assertEqual(res2, "not_modified")
+        self.assertIsNone(p2)
+        self.assertEqual(calls[1].get("If-none-match"), 'W/"abc"')
+
+        def fail_open(req, timeout=8):
+            raise urllib.error.URLError("offline")
+
+        cache = {"status": {"claude_outage": None}}
+        calm_ai.poll_status_feeds(cache, {"claude": True, "agy": False}, 1000.0, urlopen_fn=fail_open)
+        self.assertTrue(cache["status"]["offline"])
+
+    def test_google_incident_filtering(self):
+        payload = [
+            {"end": "2026-12-01T00:00:00Z", "affected_products": [{"title": "Vertex Gemini API"}], "external_desc": "Old"},
+            {"affected_products": [{"title": "Cloud Spanner"}], "external_desc": "Unrelated"},
+        ]
+        self.assertIsNone(calm_ai.parse_google_incidents(payload, ("gemini", "vertex")))
+        payload.append({"affected_products": [{"title": "Vertex Gemini API"}], "external_desc": "Active issue\nLine 2"})
+        self.assertEqual(calm_ai.parse_google_incidents(payload, ("gemini", "vertex")), "Active issue")
+
+    def test_hook_malformed_stdin_and_session_lifecycle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, XDG_RUNTIME_DIR=tmp, XDG_STATE_HOME=tmp)
+            # Malformed stdin exits 0 with zero stdout.
+            bad = subprocess.run(
+                [sys.executable, "-I", str(REPO / "calm-ai-hook.py")],
+                input="{not json",
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertEqual(bad.returncode, 0)
+            self.assertEqual(bad.stdout, "")
+
+            # Claude UserPromptSubmit -> busy session written.
+            busy_in = json.dumps({
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "s1",
+                "cwd": "/home/user/proj-a",
+            })
+            r1 = subprocess.run(
+                [sys.executable, "-I", str(REPO / "calm-ai-hook.py")],
+                input=busy_in,
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertEqual(r1.returncode, 0)
+            sess_file = Path(tmp) / "calm-ai" / "sessions" / "claude-s1.json"
+            self.assertTrue(sess_file.exists())
+            self.assertEqual(json.loads(sess_file.read_text())["state"], "busy")
+
+            # agy PermissionRequest -> waiting session written.
+            agy_in = json.dumps({
+                "hookEventName": "PermissionRequest",
+                "conversationId": "c1",
+                "workspacePaths": ["/home/user/proj-b"],
+            })
+            r2 = subprocess.run(
+                [sys.executable, "-I", str(REPO / "calm-ai-hook.py")],
+                input=agy_in,
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertEqual(r2.returncode, 0)
+            agy_file = Path(tmp) / "calm-ai" / "sessions" / "agy-c1.json"
+            self.assertEqual(json.loads(agy_file.read_text())["state"], "waiting")
+
+            # SessionEnd removes file cleanly.
+            end_in = json.dumps({"hook_event_name": "SessionEnd", "session_id": "s1", "cwd": "/home/user/proj-a"})
+            subprocess.run(
+                [sys.executable, "-I", str(REPO / "calm-ai-hook.py")],
+                input=end_in,
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertFalse(sess_file.exists())
+
+    def test_dead_pid_pruning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp) / "sessions"
+            sdir.mkdir()
+            dead = sdir / "claude-dead.json"
+            dead.write_text(json.dumps({
+                "tool": "claude",
+                "proj": "old",
+                "state": "waiting",
+                "pid": 99999999,
+                "updated_at": 1_766_000_000.0,
+            }))
+            res = calm_ai.collect_sessions(sdir, 1_766_000_000.0)
+            self.assertEqual(res, [])
+            self.assertFalse(dead.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

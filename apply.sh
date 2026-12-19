@@ -66,6 +66,15 @@ systemctl --user enable --now gtile-gap-patch.path gtile-gap-patch.service
 # A grid button on the top bar does the same as Super+G. Needs xdotool once: pkexec apt install -y xdotool
 python3 -I /home/shakil/Projects/calm-desktop/calm-applet.py calm-tile@calm-desktop
 
+# 5f. AI status: quiet Still Vessel icon on the top bar showing Claude Code and Antigravity
+# limits, confirmed public outages, and active local sessions. Spec: docs/specs/004-calm-ai.md
+ln -sf /home/shakil/Projects/calm-desktop/systemd/calm-ai-status.service /home/shakil/.config/systemd/user/calm-ai-status.service
+ln -sf /home/shakil/Projects/calm-desktop/systemd/calm-ai-status.timer /home/shakil/.config/systemd/user/calm-ai-status.timer
+systemctl --user daemon-reload
+systemctl --user enable --now calm-ai-status.timer
+python3 -I /home/shakil/Projects/calm-desktop/calm-ai-setup.py
+python3 -I /home/shakil/Projects/calm-desktop/calm-applet.py calm-ai@calm-desktop
+
 # 6. Files: Nemo in list view, with less chrome.
 gsettings set org.nemo.preferences default-folder-viewer 'list-view'
 gsettings set org.nemo.window-state start-with-menu-bar false

@@ -1,0 +1,6 @@
+{
+    "uuid": "calm-ai@calm-desktop",
+    "name": "Calm AI",
+    "description": "Quiet AI limits, outages, and local sessions from the top bar.",
+    "max-instances": 1
+}
