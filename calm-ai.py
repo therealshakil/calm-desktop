@@ -257,10 +257,10 @@ def build_claude_provider(claude_limits, outage_text, now_ts):
             clock = format_reset(resets_at, now_ts)
             if rem == 0:
                 val = f"paused · {clock}" if clock else "paused"
-                tone = "clay"
+                tone = "strong"
             elif rem <= LOW_THRESHOLD_PCT:
                 val = f"{rem}% · {clock}" if clock else f"{rem}%"
-                tone = "clay"
+                tone = "strong"
             else:
                 val = f"{rem}% · {clock}" if clock else f"{rem}%"
                 tone = "normal"
@@ -272,7 +272,7 @@ def build_claude_provider(claude_limits, outage_text, now_ts):
         "id": "claude",
         "name": "Claude",
         "meta": meta,
-        "meta_clay": bool(outage_text),
+        "meta_strong": bool(outage_text),
         "outage": outage_text,
         "rows": rows,
         "has_limits": bool(rows),
@@ -288,10 +288,10 @@ def _agy_row(label, bucket, now_ts):
     clock = format_reset(resets_at, now_ts)
     if rem == 0:
         val = f"paused · {clock}" if clock else "paused"
-        tone = "clay"
+        tone = "strong"
     elif rem <= LOW_THRESHOLD_PCT:
         val = f"{rem}% · {clock}" if clock else f"{rem}%"
-        tone = "clay"
+        tone = "strong"
     elif rem == 100 and not clock:
         val = "100% · fresh"
         tone = "normal"
@@ -337,17 +337,17 @@ def build_agy_provider(agy_cache, outage_text, now_ts):
 
     age = format_age(now_ts - updated_at) if updated_at else None
     if outage_text:
-        meta, meta_clay = "outage", True
+        meta, meta_strong = "outage", True
     elif local_error:
-        meta, meta_clay = "unavailable", False
+        meta, meta_strong = "unavailable", False
     else:
-        meta, meta_clay = age, False
+        meta, meta_strong = age, False
 
     return {
         "id": "agy",
         "name": "Antigravity",
         "meta": meta,
-        "meta_clay": meta_clay,
+        "meta_strong": meta_strong,
         "outage": outage_text,
         "rows": rows,
         "has_limits": bool(rows),
@@ -424,21 +424,21 @@ def build_state(cache, claude_limits, sessions, detected, now_ts):
         offline_line = f"Offline · snapshot from {snap}" if snap else "Offline"
 
     has_outage = any(bool(p.get("outage")) for p in providers)
-    has_low = any(r.get("tone") == "clay" for p in providers for r in (p.get("rows") or []))
+    has_low = any(r.get("tone") == "strong" for p in providers for r in (p.get("rows") or []))
     has_limits = any(p.get("has_limits") for p in providers)
 
     # Bar precedence strictly: Outage > Low / paused > Steady > Offline.
-    # Waiting local sessions NEVER trigger bar_clay.
+    # Waiting local sessions keep the top bar steady.
     if has_outage:
-        bar_state, bar_clay = "outage", True
+        bar_state = "outage"
     elif has_low:
-        bar_state, bar_clay = "low", True
+        bar_state = "low"
     elif not providers or (offline_flag and not has_limits):
-        bar_state, bar_clay = "offline", False
+        bar_state = "offline"
     elif not has_limits and any(p.get("local_error") for p in providers):
-        bar_state, bar_clay = "offline", False
+        bar_state = "offline"
     else:
-        bar_state, bar_clay = "steady", False
+        bar_state = "steady"
 
     empty = None
     if not providers:
@@ -450,14 +450,13 @@ def build_state(cache, claude_limits, sessions, detected, now_ts):
     return {
         "updated_at": now_ts,
         "bar_state": bar_state,
-        "bar_clay": bar_clay,
         "offline": offline_line,
         "providers": [
             {
                 "id": p["id"],
                 "name": p["name"],
                 "meta": p["meta"],
-                "meta_clay": p["meta_clay"],
+                "meta_strong": p["meta_strong"],
                 "outage": p["outage"],
                 "rows": p["rows"],
             }

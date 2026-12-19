@@ -14,20 +14,16 @@ const PALETTE = {
     paper: {
         fg: [0x26 / 255, 0x23 / 255, 0x1E / 255],
         dim: [0x6B / 255, 0x64 / 255, 0x56 / 255],
-        clay: [0xB5 / 255, 0x61 / 255, 0x2F / 255],
         fgHex: "#26231E",
         dimHex: "#6B6456",
-        clayHex: "#B5612F",
         lineHex: "#E4DCCB",
         thinned: false,
     },
     ink: {
         fg: [0xEC / 255, 0xE6 / 255, 0xD8 / 255],
         dim: [0x9A / 255, 0x90 / 255, 0x80 / 255],
-        clay: [0xED / 255, 0xB4 / 255, 0x89 / 255],
         fgHex: "#ECE6D8",
         dimHex: "#9A9080",
-        clayHex: "#EDB489",
         lineHex: "#2C2820",
         thinned: true,
     },
@@ -35,7 +31,6 @@ const PALETTE = {
 
 const EMPTY_FALLBACK = {
     bar_state: "offline",
-    bar_clay: false,
     offline: null,
     providers: [],
     sessions: [],
@@ -50,15 +45,13 @@ function runtimeDirPath() {
     return GLib.build_filenamev([base, "calm-ai"]);
 }
 
-function drawStillVessel(cr, width, height, state, clay, pal) {
+function drawStillVessel(cr, width, height, state, pal) {
     const size = Math.min(width, height);
     const scale = size / 256.0;
     const ox = (width - size) / 2.0;
     const oy = (height - size) / 2.0;
 
-    let col = pal.fg;
-    if (clay) col = pal.clay;
-    else if (state === "offline") col = pal.dim;
+    const col = state === "offline" ? pal.dim : pal.fg;
 
     cr.save();
     cr.translate(ox, oy);
@@ -157,7 +150,6 @@ class CalmAI extends Applet.Applet {
                     w,
                     h,
                     this._state.bar_state || "offline",
-                    Boolean(this._state.bar_clay),
                     this._palette()
                 );
             } finally {
@@ -305,9 +297,9 @@ class CalmAI extends Applet.Applet {
             if (p.meta) {
                 const meta = new St.Label({
                     text: p.meta,
-                    style_class: p.meta_clay ? "calm-ai-meta-clay" : "calm-ai-meta",
+                    style_class: p.meta_strong ? "calm-ai-meta-strong" : "calm-ai-meta",
                 });
-                meta.style = "color: " + (p.meta_clay ? pal.clayHex : pal.dimHex) + ";";
+                meta.style = "color: " + (p.meta_strong ? pal.fgHex : pal.dimHex) + ";";
                 head.add_child(meta);
             }
             block.add_child(head);
@@ -323,9 +315,8 @@ class CalmAI extends Applet.Applet {
             for (const r of rows) {
                 let valColor = pal.fgHex;
                 let valClass = "calm-ai-val";
-                if (r.tone === "clay") {
-                    valColor = pal.clayHex;
-                    valClass = "calm-ai-val-clay";
+                if (r.tone === "strong") {
+                    valClass = "calm-ai-val-strong";
                 } else if (r.tone === "dim") {
                     valColor = pal.dimHex;
                 }

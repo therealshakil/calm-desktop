@@ -52,8 +52,8 @@ class CalmAITests(unittest.TestCase):
         }
         p = calm_ai.build_claude_provider(limits, None, now)
         self.assertEqual(p["meta"], "2h ago")
-        self.assertFalse(p["meta_clay"])
-        self.assertEqual(p["rows"][0]["tone"], "clay")
+        self.assertFalse(p["meta_strong"])
+        self.assertEqual(p["rows"][0]["tone"], "strong")
         self.assertTrue(p["rows"][0]["val"].startswith("paused"))
         self.assertEqual(p["rows"][1]["tone"], "normal")
         self.assertTrue(p["rows"][1]["val"].startswith("61%"))
@@ -97,15 +97,15 @@ class CalmAITests(unittest.TestCase):
         self.assertEqual([r["label"] for r in p["rows"]], ["5-hour", "Weekly"])
         self.assertIsNone(p["meta"])
 
-        # Local check error stays dim unavailable, never clay Outage.
+        # Local check error stays dim unavailable, never Outage.
         p_err = calm_ai.build_agy_provider({"local_error": "unavailable"}, None, now)
         self.assertEqual(p_err["meta"], "unavailable")
-        self.assertFalse(p_err["meta_clay"])
+        self.assertFalse(p_err["meta_strong"])
         st = calm_ai.build_state({"agy": {"local_error": "unavailable"}}, {}, [], {"claude": False, "agy": True}, now)
         self.assertEqual(st["bar_state"], "offline")
-        self.assertFalse(st["bar_clay"])
+        self.assertNotIn("bar_clay", st)
 
-    def test_bar_precedence_and_waiting_never_clay(self):
+    def test_bar_precedence_and_monochrome(self):
         now = 1_766_000_000.0
         claude_ok = {
             "updated_at": now,
@@ -113,10 +113,10 @@ class CalmAITests(unittest.TestCase):
         }
         waiting_sess = [{"tool": "claude", "proj": "calm", "state": "waiting", "waiting": True}]
 
-        # Waiting session with healthy limits keeps bar monochrome steady!
+        # Waiting session with healthy limits keeps bar steady.
         st_wait = calm_ai.build_state({}, claude_ok, waiting_sess, {"claude": True, "agy": False}, now)
         self.assertEqual(st_wait["bar_state"], "steady")
-        self.assertFalse(st_wait["bar_clay"])
+        self.assertNotIn("bar_clay", st_wait)
 
         # Low overrides steady.
         claude_low = {
@@ -125,7 +125,8 @@ class CalmAITests(unittest.TestCase):
         }
         st_low = calm_ai.build_state({}, claude_low, waiting_sess, {"claude": True, "agy": False}, now)
         self.assertEqual(st_low["bar_state"], "low")
-        self.assertTrue(st_low["bar_clay"])
+        self.assertNotIn("bar_clay", st_low)
+        self.assertNotIn("clay", json.dumps(st_low))
 
         # Confirmed outage overrides low.
         st_out = calm_ai.build_state(
@@ -136,12 +137,14 @@ class CalmAITests(unittest.TestCase):
             now,
         )
         self.assertEqual(st_out["bar_state"], "outage")
-        self.assertTrue(st_out["bar_clay"])
+        self.assertTrue(st_out["providers"][0]["meta_strong"])
+        self.assertNotIn("bar_clay", st_out)
+        self.assertNotIn("clay", json.dumps(st_out))
 
         # No detected tools -> calm empty state.
         st_empty = calm_ai.build_state({}, {}, [], {"claude": False, "agy": False}, now)
         self.assertEqual(st_empty["bar_state"], "offline")
-        self.assertFalse(st_empty["bar_clay"])
+        self.assertNotIn("bar_clay", st_empty)
         self.assertIsNotNone(st_empty["empty"])
 
     def test_conditional_http_304_and_offline(self):

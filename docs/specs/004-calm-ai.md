@@ -6,7 +6,7 @@ A quiet top-bar icon on Mint Cinnamon showing personal limits,
 service health,
 and active local sessions for Claude Code and Antigravity.
 Monochrome ink on paper,
-one static clay shift on outage or near-limit/paused only,
+zero colour accents,
 and nothing that nags.
 
 ## Why
@@ -81,8 +81,8 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   Age appears beside the tool name only when stale (`6h ago`, threshold > 30 minutes).
 - **Local failures vs confirmed outages.**
   A failed `agy usage --json` call (timeout, expired sign-in, or CLI error) shows dim ink (`unavailable` in the popover, last-known or `Offline` on the bar),
-  never the clay `Outage` mark.
-  Only confirmed incidents from `status.claude.com`, `status.cloud.google.com`, or Google Workspace `appsstatus` trigger clay `Outage`.
+  never the `Outage` mark.
+  Only confirmed incidents from `status.claude.com`, `status.cloud.google.com`, or Google Workspace `appsstatus` trigger the `Outage` mark.
 - **Unreadable state and malformed hooks (sad paths).**
   If `state.json` is missing or corrupt JSON,
   `applet.js` catches the error quietly and renders the empty/offline popover state without throwing in Cinnamon.
@@ -94,14 +94,15 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
 - **Top-bar mark (Still Vessel, chosen 2026-12-19).**
   A 16 px single-ink stoneware tea bowl stored under `applet/calm-ai@calm-desktop/icons/` and painted via Cairo (`St.DrawingArea`) so it follows `calm-ink` and `calm-paper` immediately.
   - `Steady` (healthy headroom, idle, busy, or waiting): half-full vessel in panel ink (`#26231E` or `#ECE6D8` thinned ~4%).
-  - `Low / paused` (remaining `<= 15%` or paused): thin meniscus above the foot in static clay (`#B5612F` or `#EDB489`).
-  - `Outage` (confirmed provider incident): empty bowl with one centered orb in static clay (`#B5612F` or `#EDB489`).
+  - `Low / paused` (remaining `<= 15%` or paused): thin meniscus above the foot in panel ink (`#26231E` or `#ECE6D8`).
+  - `Outage` (confirmed provider incident): empty bowl with one centered orb in panel ink (`#26231E` or `#ECE6D8`).
   - `Offline / empty / local unavailable`: empty bowl in dim ink (`#6B6456` or `#9A9080`).
   - Precedence when triggers overlap: `Outage > Low / paused > Steady > Offline`.
 - **Popover anatomy (~272 px, pure typography, zero bars).**
   Built from native `St.Label` and `St.BoxLayout` actors styled strictly in Atkinson Hyperlegible with tabular numerals,
   matching Mint Cinnamon's native popup menus.
   Three sizes (14 px tool name, 13 px rows, 12 px secondary meta) and two weights (regular and bold).
+  `outage` meta and low/paused values use bold panel ink with zero colour accents.
   Zero progress bars,
   zero SVG dividers,
   zero header (`Your AI`),
@@ -137,16 +138,16 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
 ## Constitution Check
 
 1. **Serves:** I (glanceable, finite, no manual-refresh treadmill),
-   II (defends rest: no bar clay for waiting sessions),
+   II (defends rest: waiting sessions keep the bar steady),
    IV (remaining headroom, no guilt or debt framing; malformed hooks absorbed silently),
-   VI (monochrome ink on paper, one static clay accent for outage/low only, local errors kept dim, zero badges or motion),
+   VI (monochrome ink on paper, zero colour accents, local errors kept dim, zero badges or motion),
    VIII (supports only `claude` and `agy`; zero speculative registry),
    IX (stdlib Python + thin GJS with native menu widgets, zero new deps, cold-start gated on `agy server status`),
    X (local-only state, no OAuth scraping, no telemetry),
    XI (hand-built Still Vessel mark, quiet intentional typography, no templated chrome).
 2. **Violates:** none.
    Checked against all eleven Articles and Banned patterns.
-3. **Subtracts:** cuts popover progress bars, SVG dividers, header, footer, steady labels, untouched 100% pools, fresh timestamps, waiting-agent bar clay, and speculative future-CLI code;
+3. **Subtracts:** cuts colour accents, popover progress bars, SVG dividers, header, footer, steady labels, untouched 100% pools, fresh timestamps, and speculative future-CLI code;
    declines Qt6/CodexBar, unofficial OAuth polling, and background `agy` cold-starts.
 4. **Calm:** six states specified in both `calm-paper` and `calm-ink` (`Now`, `Steady` with waiting session kept ink, `Outage`, `Post-reset`, `Offline`, `Empty`) plus sad paths for corrupt/missing `state.json` and malformed hook `stdin`;
    zero transitions or animations in `applet.js` and `stylesheet.css` (matching Cinnamon's `enable-animations false`);
