@@ -121,7 +121,6 @@ function drawStillVessel(cr, width, height, state, pal) {
 }
 
 // One limit as a small clock-face pie: the ink slice is what's left, filling clockwise from 12.
-// A dim mark on the rim shows how much time is left before the window refills.
 function drawPie(cr, width, height, row, pal) {
     const size = Math.min(width, height);
     const scale = size / 48.0;
@@ -154,17 +153,6 @@ function drawPie(cr, width, height, row, pal) {
             cr.closePath();
         }
         cr.fill();
-    }
-
-    if (!refilled && typeof row.time_left === "number") {
-        const a = top + Math.max(0, Math.min(1, row.time_left)) * Math.PI * 2;
-        cr.setSourceRGB(pal.fg[0], pal.fg[1], pal.fg[2]);
-        cr.setLineWidth(3.4);
-        cr.setLineCap(Cairo.LineCap.ROUND);
-        cr.newPath();
-        cr.moveTo(24 + 19.0 * Math.cos(a), 24 + 19.0 * Math.sin(a));
-        cr.lineTo(24 + 25.0 * Math.cos(a), 24 + 25.0 * Math.sin(a));
-        cr.stroke();
     }
 
     cr.restore();

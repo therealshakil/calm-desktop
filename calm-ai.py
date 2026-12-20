@@ -36,7 +36,6 @@ BUSY_TTL_SECONDS = 1800
 AGY_OPEN_TTL_SECONDS = 120
 AGY_STOP_TTL_SECONDS = 60
 LOW_THRESHOLD_PCT = 15
-WINDOW_SECONDS = {"5h": 5 * 3600, "week": 7 * 86400}
 USER_AGENT = "calm-ai/0.1"
 
 
@@ -137,17 +136,12 @@ def format_clock(ts):
 
 
 def meter(window, rem, resets_at, now_ts, state, pool=None):
-    """Numeric fields the popover pies draw from: remaining %, time left in the window, reset clock."""
-    length = WINDOW_SECONDS.get(window)
-    time_left = None
-    if length and resets_at is not None:
-        time_left = round(max(0.0, min(1.0, (resets_at - now_ts) / length)), 3)
+    """Fields the popover pies draw from: remaining %, window, pool, reset clock, state."""
     return {
         "window": window,
         "pool": pool,
         "rem": rem,
         "reset": format_reset(resets_at, now_ts),
-        "time_left": time_left,
         "state": state,
     }
 

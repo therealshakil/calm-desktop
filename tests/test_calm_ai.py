@@ -58,15 +58,13 @@ class CalmAITests(unittest.TestCase):
         self.assertEqual(p["rows"][1]["tone"], "normal")
         self.assertTrue(p["rows"][1]["val"].startswith("61%"))
 
-        # Pie fields: remaining %, window, time left in the window, state.
+        # Pie fields: remaining %, window, state.
         self.assertEqual(p["rows"][0]["state"], "paused")
         self.assertEqual(p["rows"][0]["rem"], 0)
         self.assertEqual(p["rows"][0]["window"], "5h")
-        self.assertEqual(p["rows"][0]["time_left"], 0.1)
         self.assertEqual(p["rows"][1]["state"], "normal")
         self.assertEqual(p["rows"][1]["rem"], 61)
         self.assertEqual(p["rows"][1]["window"], "week")
-        self.assertEqual(p["rows"][1]["time_left"], 0.143)
 
         # Post-reset window must print "reset · next turn" in dim ink, never 100%.
         reset_limits = {

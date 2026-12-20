@@ -105,14 +105,13 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   so each limit became a small picture.
   `5-hour` and `Weekly` head two columns, once.
   Each tool is one row: name and meta, then one 26 px Cairo pie per window.
-  The ink slice is what's left, filling clockwise from 12 like a clock;
-  a short ink mark crossing the rim shows how much time is left before it refills,
-  so a slice past the mark means room to spare.
+  The ink slice is what's left, filling clockwise from 12 like a clock.
+  (A time-left mark on the rim was tried and dropped on 2026-12-21: at 26 px it read as a handle, not a mark.)
   Beside each pie, the percentage and the refill clock.
   Low reads bold, paused is an empty rim, and a window that refilled since the last reading is a dim full disc marked `refilled · next turn`.
   An extra Antigravity pool, when touched, takes its own row.
   Sessions keep the rule below, with a filled dot for waiting and a hollow one for busy.
-  The collector adds `window`, `pool`, `rem`, `reset`, `time_left` and `state` to each row; `label`, `val` and `tone` stay for `--print`.
+  The collector adds `window`, `pool`, `rem`, `reset` and `state` to each row; `label`, `val` and `tone` stay for `--print`.
   Native `St.Label` and `St.BoxLayout` actors in Atkinson Hyperlegible,
   matching Mint Cinnamon's native popup menus.
   Three sizes (13 px tool name and figures, 12 px headers, clocks and meta) and two weights (regular and bold).
