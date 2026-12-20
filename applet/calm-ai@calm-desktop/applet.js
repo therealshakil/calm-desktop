@@ -158,12 +158,12 @@ function drawPie(cr, width, height, row, pal) {
 
     if (!refilled && typeof row.time_left === "number") {
         const a = top + Math.max(0, Math.min(1, row.time_left)) * Math.PI * 2;
-        cr.setSourceRGB(pal.dim[0], pal.dim[1], pal.dim[2]);
-        cr.setLineWidth(3.2);
+        cr.setSourceRGB(pal.fg[0], pal.fg[1], pal.fg[2]);
+        cr.setLineWidth(3.4);
         cr.setLineCap(Cairo.LineCap.ROUND);
         cr.newPath();
-        cr.moveTo(24 + 20.5 * Math.cos(a), 24 + 20.5 * Math.sin(a));
-        cr.lineTo(24 + 23.5 * Math.cos(a), 24 + 23.5 * Math.sin(a));
+        cr.moveTo(24 + 19.0 * Math.cos(a), 24 + 19.0 * Math.sin(a));
+        cr.lineTo(24 + 25.0 * Math.cos(a), 24 + 25.0 * Math.sin(a));
         cr.stroke();
     }
 
@@ -394,7 +394,6 @@ class CalmAI extends Applet.Applet {
             box.style = "border-color: " + pal.lineHex + ";";
             for (const sess of sessions) {
                 const row = new St.BoxLayout({ vertical: false, style_class: "calm-ai-row" });
-                const dotBox = new St.Bin({ style_class: "calm-ai-dot-box", y_align: Clutter.ActorAlign.CENTER });
                 const dot = new St.Widget({
                     style_class: sess.waiting ? "calm-ai-dot-waiting" : "calm-ai-dot-busy",
                     y_align: Clutter.ActorAlign.CENTER,
@@ -402,8 +401,7 @@ class CalmAI extends Applet.Applet {
                 dot.style = sess.waiting
                     ? "background-color: " + pal.fgHex + ";"
                     : "border-color: " + pal.dimHex + ";";
-                dotBox.set_child(dot);
-                row.add_child(dotBox);
+                row.add_child(dot);
                 const proj = new St.Label({ text: sess.proj || "", style_class: "calm-ai-session-proj", x_expand: true });
                 proj.style = "color: " + pal.fgHex + ";";
                 row.add_child(proj);

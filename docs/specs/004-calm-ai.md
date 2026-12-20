@@ -106,7 +106,7 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   `5-hour` and `Weekly` head two columns, once.
   Each tool is one row: name and meta, then one 26 px Cairo pie per window.
   The ink slice is what's left, filling clockwise from 12 like a clock;
-  a dim mark on the rim shows how much time is left before it refills,
+  a short ink mark crossing the rim shows how much time is left before it refills,
   so a slice past the mark means room to spare.
   Beside each pie, the percentage and the refill clock.
   Low reads bold, paused is an empty rim, and a window that refilled since the last reading is a dim full disc marked `refilled · next turn`.
