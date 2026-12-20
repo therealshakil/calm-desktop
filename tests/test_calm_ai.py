@@ -58,6 +58,16 @@ class CalmAITests(unittest.TestCase):
         self.assertEqual(p["rows"][1]["tone"], "normal")
         self.assertTrue(p["rows"][1]["val"].startswith("61%"))
 
+        # Pie fields: remaining %, window, time left in the window, state.
+        self.assertEqual(p["rows"][0]["state"], "paused")
+        self.assertEqual(p["rows"][0]["rem"], 0)
+        self.assertEqual(p["rows"][0]["window"], "5h")
+        self.assertEqual(p["rows"][0]["time_left"], 0.1)
+        self.assertEqual(p["rows"][1]["state"], "normal")
+        self.assertEqual(p["rows"][1]["rem"], 61)
+        self.assertEqual(p["rows"][1]["window"], "week")
+        self.assertEqual(p["rows"][1]["time_left"], 0.143)
+
         # Post-reset window must print "reset · next turn" in dim ink, never 100%.
         reset_limits = {
             "updated_at": now - 21600,
@@ -68,6 +78,9 @@ class CalmAITests(unittest.TestCase):
         p2 = calm_ai.build_claude_provider(reset_limits, None, now)
         self.assertEqual(p2["rows"][0]["val"], "reset · next turn")
         self.assertEqual(p2["rows"][0]["tone"], "dim")
+        self.assertEqual(p2["rows"][0]["state"], "refilled")
+        self.assertIsNone(p2["rows"][0]["rem"])
+        self.assertEqual(p2["rows"][0]["reset"], "next turn")
 
     def test_agy_hides_untouched_3p_and_keeps_local_error_dim(self):
         now = 1_766_000_000.0
@@ -95,6 +108,16 @@ class CalmAITests(unittest.TestCase):
         }
         p = calm_ai.build_agy_provider({"payload": payload, "updated_at": now}, None, now)
         self.assertEqual([r["label"] for r in p["rows"]], ["5-hour", "Weekly"])
+        self.assertEqual([r["window"] for r in p["rows"]], ["5h", "week"])
+        self.assertEqual([r["rem"] for r in p["rows"]], [94, 82])
+        self.assertEqual([r["pool"] for r in p["rows"]], [None, None])
+
+        # A window that refilled since the cached reading shows refilled, never the stale figure.
+        later = calm_ai.parse_timestamp("2026-12-19T16:05:21Z") + 60
+        p_later = calm_ai.build_agy_provider({"payload": payload, "updated_at": now}, None, later)
+        self.assertEqual(p_later["rows"][0]["state"], "refilled")
+        self.assertIsNone(p_later["rows"][0]["rem"])
+        self.assertEqual(p_later["rows"][1]["rem"], 82)
         self.assertIsNone(p["meta"])
 
         # Local check error stays dim unavailable, never Outage.

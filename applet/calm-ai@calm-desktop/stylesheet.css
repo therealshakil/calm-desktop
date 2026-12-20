@@ -1,4 +1,4 @@
-/* calm-ai: pure Atkinson Hyperlegible popover, zero transitions, zero bars. */
+/* calm-ai: compact pie grid in Atkinson Hyperlegible, monochrome ink, zero transitions. */
 
 .calm-ai-menu-item {
     padding: 0;
@@ -13,48 +13,90 @@
 }
 
 .calm-ai-box {
-    width: 272px;
-    padding: 10px 18px 10px;
+    width: 280px;
+    padding: 8px 16px 8px;
     font-family: "Atkinson Hyperlegible", sans-serif;
     transition-duration: 0ms;
 }
 
 .calm-ai-offline {
     font-size: 12px;
-    padding-bottom: 12px;
+    padding-bottom: 10px;
+}
+
+/* Grid: an 80 px name column, then 5-hour and Weekly, 92 px each, 8 px apart (280 px). */
+
+.calm-ai-grid-head {
+    padding-bottom: 6px;
+    spacing: 8px;
+}
+
+.calm-ai-name-cell {
+    width: 80px;
+}
+
+.calm-ai-col-head {
+    width: 92px;
+    font-size: 12px;
 }
 
 .calm-ai-provider {
-    padding-top: 0;
+    padding-bottom: 10px;
 }
 
-.calm-ai-provider-gap {
-    padding-top: 14px;
-}
-
-.calm-ai-provider-head {
+.calm-ai-grid-row {
     padding-bottom: 4px;
+    spacing: 8px;
+}
+
+.calm-ai-cell {
+    width: 92px;
+    spacing: 7px;
+}
+
+.calm-ai-pie {
+    width: 26px;
+    height: 26px;
+    transition-duration: 0ms;
 }
 
 .calm-ai-provider-name {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: bold;
 }
 
 .calm-ai-meta {
     font-size: 12px;
-    padding-left: 12px;
 }
 
 .calm-ai-meta-strong {
     font-size: 12px;
     font-weight: bold;
-    padding-left: 12px;
+}
+
+.calm-ai-num {
+    font-size: 13px;
+}
+
+.calm-ai-num-strong {
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.calm-ai-reset {
+    font-size: 12px;
 }
 
 .calm-ai-outage {
     font-size: 12px;
-    padding-bottom: 6px;
+    padding-top: 2px;
+}
+
+/* Sessions: a filled dot when one is waiting on you, a hollow one while it works. */
+
+.calm-ai-sessions {
+    padding-top: 9px;
+    border-top-width: 1px;
 }
 
 .calm-ai-row {
@@ -62,25 +104,21 @@
     padding-bottom: 2px;
 }
 
-.calm-ai-label {
-    font-size: 13px;
+.calm-ai-dot-box {
+    width: 15px;
 }
 
-.calm-ai-val {
-    font-size: 13px;
-    padding-left: 12px;
+.calm-ai-dot-waiting {
+    width: 7px;
+    height: 7px;
+    border-radius: 4px;
 }
 
-.calm-ai-val-strong {
-    font-size: 13px;
-    font-weight: bold;
-    padding-left: 12px;
-}
-
-.calm-ai-sessions {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top-width: 1px;
+.calm-ai-dot-busy {
+    width: 5px;
+    height: 5px;
+    border-radius: 4px;
+    border-width: 1px;
 }
 
 .calm-ai-session-proj {

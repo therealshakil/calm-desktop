@@ -78,6 +78,7 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   Passive `statusline.py` cannot see turns burned only on `claude.ai` web while Claude Code is closed.
   When `now > resets_at` with no newer turn,
   the row prints `reset · next turn` in dim ink rather than faking `100%`.
+  Antigravity's cached reading follows the same rule once its window's reset time passes.
   Age appears beside the tool name only when stale (`6h ago`, threshold > 30 minutes).
 - **Local failures vs confirmed outages.**
   A failed `agy usage --json` call (timeout, expired sign-in, or CLI error) shows dim ink (`unavailable` in the popover, last-known or `Offline` on the bar),
@@ -98,12 +99,25 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   - `Outage` (confirmed provider incident): empty bowl with one centered orb in panel ink (`#26231E` or `#ECE6D8`).
   - `Offline / empty / local unavailable`: empty bowl in dim ink (`#6B6456` or `#9A9080`).
   - Precedence when triggers overlap: `Outage > Low / paused > Steady > Offline`.
-- **Popover anatomy (~272 px, pure typography, zero bars).**
-  Built from native `St.Label` and `St.BoxLayout` actors styled strictly in Atkinson Hyperlegible with tabular numerals,
+- **Popover anatomy (280 px grid, 312 px with padding: a compact grid of pies).**
+  Amended 2026-12-21, Shakil approved ("build it"):
+  in daily use the bare `82% · 04:40` did not read at a glance (used or left? what happens at 04:40?),
+  so each limit became a small picture.
+  `5-hour` and `Weekly` head two columns, once.
+  Each tool is one row: name and meta, then one 26 px Cairo pie per window.
+  The ink slice is what's left, filling clockwise from 12 like a clock;
+  a dim mark on the rim shows how much time is left before it refills,
+  so a slice past the mark means room to spare.
+  Beside each pie, the percentage and the refill clock.
+  Low reads bold, paused is an empty rim, and a window that refilled since the last reading is a dim full disc marked `refilled · next turn`.
+  An extra Antigravity pool, when touched, takes its own row.
+  Sessions keep the rule below, with a filled dot for waiting and a hollow one for busy.
+  The collector adds `window`, `pool`, `rem`, `reset`, `time_left` and `state` to each row; `label`, `val` and `tone` stay for `--print`.
+  Native `St.Label` and `St.BoxLayout` actors in Atkinson Hyperlegible,
   matching Mint Cinnamon's native popup menus.
-  Three sizes (14 px tool name, 13 px rows, 12 px secondary meta) and two weights (regular and bold).
+  Three sizes (13 px tool name and figures, 12 px headers, clocks and meta) and two weights (regular and bold).
   `outage` meta and low/paused values use bold panel ink with zero colour accents.
-  Zero progress bars,
+  Zero bars,
   zero SVG dividers,
   zero header (`Your AI`),
   zero footer note,
@@ -111,7 +125,7 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   zero untouched `100%` pools,
   and zero fresh timestamps.
   Silence means steady.
-  `16 px` of whitespace separates providers;
+  `14 px` of whitespace separates providers (10 px block plus 4 px row);
   one `1 px` rule appears only when active sessions exist (project name left, `<tool> · <state>` right, no `"Active sessions"` heading).
   Waiting sessions appear in panel ink inside the popover only, keeping the top bar quiet.
 - **Zero motion.**
@@ -144,10 +158,10 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
    VIII (supports only `claude` and `agy`; zero speculative registry),
    IX (stdlib Python + thin GJS with native menu widgets, zero new deps, cold-start gated on `agy server status`),
    X (local-only state, no OAuth scraping, no telemetry),
-   XI (hand-built Still Vessel mark, quiet intentional typography, no templated chrome).
+   XI (hand-built Still Vessel mark and clock-face pies, quiet intentional typography, no templated chrome).
 2. **Violates:** none.
    Checked against all eleven Articles and Banned patterns.
-3. **Subtracts:** cuts colour accents, popover progress bars, SVG dividers, header, footer, steady labels, untouched 100% pools, fresh timestamps, and speculative future-CLI code;
+3. **Subtracts:** cuts colour accents, bars, SVG dividers, repeated window labels (headed once), header, footer, steady labels, untouched 100% pools, fresh timestamps, and speculative future-CLI code;
    declines Qt6/CodexBar, unofficial OAuth polling, and background `agy` cold-starts.
 4. **Calm:** six states specified in both `calm-paper` and `calm-ink` (`Now`, `Steady` with waiting session kept ink, `Outage`, `Post-reset`, `Offline`, `Empty`) plus sad paths for corrupt/missing `state.json` and malformed hook `stdin`;
    zero transitions or animations in `applet.js` and `stylesheet.css` (matching Cinnamon's `enable-animations false`);

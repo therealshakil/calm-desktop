@@ -36,6 +36,7 @@ BUSY_TTL_SECONDS = 1800
 AGY_OPEN_TTL_SECONDS = 120
 AGY_STOP_TTL_SECONDS = 60
 LOW_THRESHOLD_PCT = 15
+WINDOW_SECONDS = {"5h": 5 * 3600, "week": 7 * 86400}
 USER_AGENT = "calm-ai/0.1"
 
 
@@ -133,6 +134,22 @@ def format_clock(ts):
     if not ts:
         return ""
     return dt.datetime.fromtimestamp(ts).astimezone().strftime("%H:%M")
+
+
+def meter(window, rem, resets_at, now_ts, state, pool=None):
+    """Numeric fields the popover pies draw from: remaining %, time left in the window, reset clock."""
+    length = WINDOW_SECONDS.get(window)
+    time_left = None
+    if length and resets_at is not None:
+        time_left = round(max(0.0, min(1.0, (resets_at - now_ts) / length)), 3)
+    return {
+        "window": window,
+        "pool": pool,
+        "rem": rem,
+        "reset": format_reset(resets_at, now_ts),
+        "time_left": time_left,
+        "state": state,
+    }
 
 
 def fetch_json_conditional(url, meta, urlopen_fn=urllib.request.urlopen):
@@ -242,14 +259,17 @@ def build_claude_provider(claude_limits, outage_text, now_ts):
     updated_at = parse_timestamp(claude_limits.get("updated_at")) if isinstance(claude_limits, dict) else None
     rate_limits = claude_limits.get("rate_limits") if isinstance(claude_limits, dict) else None
     if isinstance(rate_limits, dict):
-        for key, label in (("five_hour", "5-hour"), ("seven_day", "Weekly")):
+        for key, label, window in (("five_hour", "5-hour", "5h"), ("seven_day", "Weekly", "week")):
             bucket = rate_limits.get(key)
             if not isinstance(bucket, dict):
                 continue
             resets_at = parse_timestamp(bucket.get("resets_at"))
             used = bucket.get("used_percentage")
             if resets_at is not None and now_ts >= resets_at:
-                rows.append({"label": label, "val": "reset · next turn", "tone": "dim"})
+                row = {"label": label, "val": "reset · next turn", "tone": "dim"}
+                row.update(meter(window, None, None, now_ts, "refilled"))
+                row["reset"] = "next turn"
+                rows.append(row)
                 continue
             if not isinstance(used, (int, float)) or isinstance(used, bool):
                 continue
@@ -257,14 +277,16 @@ def build_claude_provider(claude_limits, outage_text, now_ts):
             clock = format_reset(resets_at, now_ts)
             if rem == 0:
                 val = f"paused · {clock}" if clock else "paused"
-                tone = "strong"
+                tone, state = "strong", "paused"
             elif rem <= LOW_THRESHOLD_PCT:
                 val = f"{rem}% · {clock}" if clock else f"{rem}%"
-                tone = "strong"
+                tone, state = "strong", "low"
             else:
                 val = f"{rem}% · {clock}" if clock else f"{rem}%"
-                tone = "normal"
-            rows.append({"label": label, "val": val, "tone": tone})
+                tone, state = "normal", "normal"
+            row = {"label": label, "val": val, "tone": tone}
+            row.update(meter(window, rem, resets_at, now_ts, state))
+            rows.append(row)
 
     age = format_age(now_ts - updated_at) if updated_at else None
     meta = "outage" if outage_text else age
@@ -279,26 +301,34 @@ def build_claude_provider(claude_limits, outage_text, now_ts):
     }
 
 
-def _agy_row(label, bucket, now_ts):
+def _agy_row(label, bucket, now_ts, window=None, pool=None):
     frac = bucket.get("remaining_fraction")
     if not isinstance(frac, (int, float)) or isinstance(frac, bool):
         return None
     rem = max(0, min(100, round(float(frac) * 100.0)))
     resets_at = parse_timestamp(bucket.get("reset_time"))
+    if resets_at is not None and now_ts >= resets_at:
+        # Window refilled since the cached reading: say so rather than show a stale figure.
+        row = {"label": label, "val": "reset · next turn", "tone": "dim"}
+        row.update(meter(window, None, None, now_ts, "refilled", pool))
+        row["reset"] = "next turn"
+        return row
     clock = format_reset(resets_at, now_ts)
     if rem == 0:
         val = f"paused · {clock}" if clock else "paused"
-        tone = "strong"
+        tone, state = "strong", "paused"
     elif rem <= LOW_THRESHOLD_PCT:
         val = f"{rem}% · {clock}" if clock else f"{rem}%"
-        tone = "strong"
+        tone, state = "strong", "low"
     elif rem == 100 and not clock:
         val = "100% · fresh"
-        tone = "normal"
+        tone, state = "normal", "normal"
     else:
         val = f"{rem}% · {clock}" if clock else f"{rem}%"
-        tone = "normal"
-    return {"label": label, "val": val, "tone": tone}
+        tone, state = "normal", "normal"
+    row = {"label": label, "val": val, "tone": tone}
+    row.update(meter(window, rem, resets_at, now_ts, state, pool))
+    return row
 
 
 def build_agy_provider(agy_cache, outage_text, now_ts):
@@ -331,7 +361,8 @@ def build_agy_provider(agy_cache, outage_text, now_ts):
             win = (b.get("window") or "").lower()
             base_label = "5-hour" if win == "5h" else ("Weekly" if win == "weekly" else b.get("name") or win)
             label = f"3p · {base_label}" if is_3p else base_label
-            row = _agy_row(label, b, now_ts)
+            window = "5h" if win == "5h" else ("week" if win == "weekly" else None)
+            row = _agy_row(label, b, now_ts, window, "3p" if is_3p else None)
             if row:
                 rows.append(row)
 

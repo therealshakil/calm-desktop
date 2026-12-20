@@ -1,5 +1,6 @@
 // calm-desktop: quiet AI limits, outages, and local sessions from the top bar.
-// Presentation only: reads $XDG_RUNTIME_DIR/calm-ai/state.json and paints Still Vessel via Cairo.
+// Presentation only: reads $XDG_RUNTIME_DIR/calm-ai/state.json and paints Still Vessel and the
+// popover pies via Cairo.
 // Zero HTTP, zero blocking I/O, zero animations. Spec: docs/specs/004-calm-ai.md
 const Applet = imports.ui.applet;
 const PopupMenu = imports.ui.popupMenu;
@@ -119,6 +120,79 @@ function drawStillVessel(cr, width, height, state, pal) {
     cr.restore();
 }
 
+// One limit as a small clock-face pie: the ink slice is what's left, filling clockwise from 12.
+// A dim mark on the rim shows how much time is left before the window refills.
+function drawPie(cr, width, height, row, pal) {
+    const size = Math.min(width, height);
+    const scale = size / 48.0;
+    const top = -Math.PI / 2;
+    const state = row.state || "normal";
+    const refilled = state === "refilled";
+    const ink = refilled ? pal.dim : pal.fg;
+
+    cr.save();
+    cr.translate((width - size) / 2.0, (height - size) / 2.0);
+    cr.scale(scale, scale);
+
+    cr.setSourceRGB(ink[0], ink[1], ink[2]);
+    cr.setLineWidth(2.6);
+    cr.newPath();
+    cr.arc(24, 24, 17, 0, Math.PI * 2);
+    if (refilled) {
+        cr.fillPreserve();
+    }
+    cr.stroke();
+
+    const rem = typeof row.rem === "number" ? Math.max(0, Math.min(100, row.rem)) : 0;
+    if (!refilled && rem > 0) {
+        cr.newPath();
+        if (rem >= 100) {
+            cr.arc(24, 24, 17, 0, Math.PI * 2);
+        } else {
+            cr.moveTo(24, 24);
+            cr.arc(24, 24, 17, top, top + (rem / 100) * Math.PI * 2);
+            cr.closePath();
+        }
+        cr.fill();
+    }
+
+    if (!refilled && typeof row.time_left === "number") {
+        const a = top + Math.max(0, Math.min(1, row.time_left)) * Math.PI * 2;
+        cr.setSourceRGB(pal.dim[0], pal.dim[1], pal.dim[2]);
+        cr.setLineWidth(3.2);
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        cr.newPath();
+        cr.moveTo(24 + 20.5 * Math.cos(a), 24 + 20.5 * Math.sin(a));
+        cr.lineTo(24 + 23.5 * Math.cos(a), 24 + 23.5 * Math.sin(a));
+        cr.stroke();
+    }
+
+    cr.restore();
+}
+
+// Place a provider's rows into the 5-hour and weekly columns, one grid row per pool.
+function gridRows(rows) {
+    const pools = [];
+    const byPool = {};
+    for (const r of rows) {
+        const key = r.pool || "";
+        if (!byPool[key]) {
+            byPool[key] = { pool: key, cells: [null, null] };
+            pools.push(byPool[key]);
+        }
+        const g = byPool[key];
+        const slot = r.window === "5h" ? 0 : (r.window === "week" ? 1 : -1);
+        if (slot >= 0 && !g.cells[slot]) {
+            g.cells[slot] = r;
+        } else if (!g.cells[0]) {
+            g.cells[0] = r;
+        } else if (!g.cells[1]) {
+            g.cells[1] = r;
+        }
+    }
+    return pools;
+}
+
 class CalmAI extends Applet.Applet {
     constructor(orientation, panelHeight, instanceId) {
         super(orientation, panelHeight, instanceId);
@@ -230,26 +304,6 @@ class CalmAI extends Applet.Applet {
         });
     }
 
-    _row(leftText, rightText, leftColor, rightColor, rightClass, leftClass) {
-        const row = new St.BoxLayout({ vertical: false, style_class: "calm-ai-row" });
-        const left = new St.Label({
-            text: leftText,
-            style_class: leftClass || "calm-ai-label",
-            x_expand: true,
-        });
-        left.style = "color: " + leftColor + ";";
-        row.add_child(left);
-        if (rightText) {
-            const right = new St.Label({
-                text: rightText,
-                style_class: rightClass || "calm-ai-val",
-            });
-            right.style = "color: " + rightColor + ";";
-            row.add_child(right);
-        }
-        return row;
-    }
-
     _renderMenu() {
         this._container.destroy_all_children();
         const pal = this._palette();
@@ -279,48 +333,57 @@ class CalmAI extends Applet.Applet {
         }
 
         const providers = Array.isArray(st.providers) ? st.providers : [];
-        providers.forEach((p, idx) => {
-            const block = new St.BoxLayout({
-                vertical: true,
-                style_class: idx === 0 ? "calm-ai-provider" : "calm-ai-provider-gap",
-            });
-
-            const head = new St.BoxLayout({ vertical: false, style_class: "calm-ai-provider-head" });
-            const name = new St.Label({
-                text: p.name || "",
-                style_class: "calm-ai-provider-name",
-                x_expand: true,
-            });
-            name.style = "color: " + pal.fgHex + ";";
-            head.add_child(name);
-
-            if (p.meta) {
-                const meta = new St.Label({
-                    text: p.meta,
-                    style_class: p.meta_strong ? "calm-ai-meta-strong" : "calm-ai-meta",
-                });
-                meta.style = "color: " + (p.meta_strong ? pal.fgHex : pal.dimHex) + ";";
-                head.add_child(meta);
+        const anyRows = providers.some((p) => Array.isArray(p.rows) && p.rows.length > 0);
+        if (anyRows) {
+            const head = new St.BoxLayout({ vertical: false, style_class: "calm-ai-grid-head" });
+            head.add_child(new St.Widget({ style_class: "calm-ai-name-cell" }));
+            for (const text of ["5-hour", "Weekly"]) {
+                const h = new St.Label({ text: text, style_class: "calm-ai-col-head" });
+                h.style = "color: " + pal.dimHex + ";";
+                head.add_child(h);
             }
-            block.add_child(head);
+            this._container.add_child(head);
+        }
+
+        providers.forEach((p) => {
+            const block = new St.BoxLayout({ vertical: true, style_class: "calm-ai-provider" });
+            const rows = Array.isArray(p.rows) ? p.rows : [];
+            const groups = rows.length > 0 ? gridRows(rows) : [{ pool: "", cells: [null, null] }];
+
+            groups.forEach((g, gi) => {
+                const line = new St.BoxLayout({ vertical: false, style_class: "calm-ai-grid-row" });
+                const nameCell = new St.BoxLayout({ vertical: true, style_class: "calm-ai-name-cell" });
+                if (gi === 0) {
+                    const name = new St.Label({ text: p.name || "", style_class: "calm-ai-provider-name" });
+                    name.style = "color: " + pal.fgHex + ";";
+                    nameCell.add_child(name);
+                    if (p.meta) {
+                        const meta = new St.Label({
+                            text: p.meta,
+                            style_class: p.meta_strong ? "calm-ai-meta-strong" : "calm-ai-meta",
+                        });
+                        meta.style = "color: " + (p.meta_strong ? pal.fgHex : pal.dimHex) + ";";
+                        nameCell.add_child(meta);
+                    }
+                } else {
+                    const pool = new St.Label({ text: g.pool + " models", style_class: "calm-ai-meta" });
+                    pool.style = "color: " + pal.dimHex + ";";
+                    nameCell.add_child(pool);
+                }
+                line.add_child(nameCell);
+                if (rows.length > 0) {
+                    for (const cell of g.cells) {
+                        line.add_child(this._limitCell(cell, pal));
+                    }
+                }
+                block.add_child(line);
+            });
 
             if (p.outage) {
                 const out = new St.Label({ text: p.outage, style_class: "calm-ai-outage" });
                 out.clutter_text.line_wrap = true;
                 out.style = "color: " + pal.dimHex + ";";
                 block.add_child(out);
-            }
-
-            const rows = Array.isArray(p.rows) ? p.rows : [];
-            for (const r of rows) {
-                let valColor = pal.fgHex;
-                let valClass = "calm-ai-val";
-                if (r.tone === "strong") {
-                    valClass = "calm-ai-val-strong";
-                } else if (r.tone === "dim") {
-                    valColor = pal.dimHex;
-                }
-                block.add_child(this._row(r.label || "", r.val || "", pal.dimHex, valColor, valClass));
             }
             this._container.add_child(block);
         });
@@ -330,15 +393,70 @@ class CalmAI extends Applet.Applet {
             const box = new St.BoxLayout({ vertical: true, style_class: "calm-ai-sessions" });
             box.style = "border-color: " + pal.lineHex + ";";
             for (const sess of sessions) {
-                const stateColor = sess.waiting ? pal.fgHex : pal.dimHex;
-                const stateClass = sess.waiting ? "calm-ai-session-waiting" : "calm-ai-session-meta";
-                const rightText = (sess.tool ? sess.tool + " · " : "") + (sess.state || "");
-                box.add_child(
-                    this._row(sess.proj || "", rightText, pal.fgHex, stateColor, stateClass, "calm-ai-session-proj")
-                );
+                const row = new St.BoxLayout({ vertical: false, style_class: "calm-ai-row" });
+                const dotBox = new St.Bin({ style_class: "calm-ai-dot-box", y_align: Clutter.ActorAlign.CENTER });
+                const dot = new St.Widget({
+                    style_class: sess.waiting ? "calm-ai-dot-waiting" : "calm-ai-dot-busy",
+                    y_align: Clutter.ActorAlign.CENTER,
+                });
+                dot.style = sess.waiting
+                    ? "background-color: " + pal.fgHex + ";"
+                    : "border-color: " + pal.dimHex + ";";
+                dotBox.set_child(dot);
+                row.add_child(dotBox);
+                const proj = new St.Label({ text: sess.proj || "", style_class: "calm-ai-session-proj", x_expand: true });
+                proj.style = "color: " + pal.fgHex + ";";
+                row.add_child(proj);
+                const right = new St.Label({
+                    text: (sess.tool ? sess.tool + " · " : "") + (sess.state || ""),
+                    style_class: sess.waiting ? "calm-ai-session-waiting" : "calm-ai-session-meta",
+                });
+                right.style = "color: " + (sess.waiting ? pal.fgHex : pal.dimHex) + ";";
+                row.add_child(right);
+                box.add_child(row);
             }
             this._container.add_child(box);
         }
+    }
+
+    _limitCell(row, pal) {
+        const cell = new St.BoxLayout({ vertical: false, style_class: "calm-ai-cell" });
+        if (!row) return cell;
+
+        const pie = new St.DrawingArea({
+            style_class: "calm-ai-pie",
+            width: 26,
+            height: 26,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        pie.connect("repaint", (area) => {
+            const [w, h] = area.get_surface_size();
+            const cr = area.get_context();
+            try {
+                drawPie(cr, w, h, row, pal);
+            } finally {
+                cr.$dispose();
+            }
+        });
+        cell.add_child(pie);
+
+        const state = row.state || "normal";
+        let numText = typeof row.rem === "number" ? row.rem + "%" : (row.val || "");
+        if (state === "paused") numText = "paused";
+        if (state === "refilled") numText = "refilled";
+        const strong = state === "low" || state === "paused";
+
+        const text = new St.BoxLayout({ vertical: true, y_align: Clutter.ActorAlign.CENTER });
+        const num = new St.Label({ text: numText, style_class: strong ? "calm-ai-num-strong" : "calm-ai-num" });
+        num.style = "color: " + (state === "refilled" ? pal.dimHex : pal.fgHex) + ";";
+        text.add_child(num);
+        if (row.reset) {
+            const reset = new St.Label({ text: row.reset, style_class: "calm-ai-reset" });
+            reset.style = "color: " + pal.dimHex + ";";
+            text.add_child(reset);
+        }
+        cell.add_child(text);
+        return cell;
     }
 
     _spawnOnOpenRefresh() {
