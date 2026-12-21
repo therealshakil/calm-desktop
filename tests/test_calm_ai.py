@@ -195,6 +195,32 @@ class CalmAITests(unittest.TestCase):
         calm_ai.poll_status_feeds(cache, {"claude": True, "agy": False}, 1000.0, urlopen_fn=fail_open)
         self.assertTrue(cache["status"]["offline"])
 
+    def test_claude_status_shows_only_claude_code_and_api(self):
+        components = [
+            {"name": "claude.ai", "status": "degraded_performance"},
+            {"name": "Claude Code", "status": "operational"},
+            {"name": "Claude API (api.anthropic.com)", "status": "operational"},
+        ]
+        payload = {
+            "status": {"indicator": "minor", "description": "Partially Degraded Service"},
+            "incidents": [{
+                "name": "Some users unable to sign in with Apple on the Claude iOS app",
+                "status": "investigating",
+                "components": [{"name": "claude.ai"}],
+            }],
+            "components": components,
+        }
+        self.assertIsNone(calm_ai.parse_claude_status(payload))
+        payload["incidents"].append({
+            "name": "Elevated errors on Claude Code",
+            "status": "identified",
+            "components": [{"name": "Claude Code"}],
+        })
+        self.assertEqual(calm_ai.parse_claude_status(payload), "Elevated errors on Claude Code")
+        payload["incidents"] = []
+        components[2]["status"] = "partial_outage"
+        self.assertEqual(calm_ai.parse_claude_status(payload), "Claude API (api.anthropic.com) is degraded.")
+
     def test_google_incident_filtering(self):
         payload = [
             {"end": "2026-12-01T00:00:00Z", "affected_products": [{"title": "Vertex Gemini API"}], "external_desc": "Old"},

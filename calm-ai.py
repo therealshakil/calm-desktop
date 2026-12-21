@@ -173,6 +173,14 @@ def fetch_json_conditional(url, meta, urlopen_fn=urllib.request.urlopen):
         return "error", None, meta
 
 
+# Only the services Claude Code runs on; claude.ai, the apps and other products are not ours.
+CLAUDE_COMPONENTS = ("claude code", "claude api")
+
+
+def _is_claude_component(name):
+    return (name or "").strip().lower().startswith(CLAUDE_COMPONENTS)
+
+
 def parse_claude_status(payload):
     if not isinstance(payload, dict):
         return None
@@ -184,13 +192,13 @@ def parse_claude_status(payload):
         if status in ("resolved", "postmortem"):
             continue
         comps = [c.get("name", "") for c in (inc.get("components") or []) if isinstance(c, dict)]
-        name = (inc.get("name") or "").strip()
-        if any(k in " ".join(comps + [name]).lower() for k in ("claude code", "claude.ai", "claude api", "api")):
-            return name or "Service disruption on Claude."
-    indicator = ((payload.get("status") or {}).get("indicator") or "none").lower()
-    if indicator not in ("none", ""):
-        desc = ((payload.get("status") or {}).get("description") or "").strip()
-        return desc or "Elevated errors on Claude."
+        if any(_is_claude_component(c) for c in comps):
+            return (inc.get("name") or "").strip() or "Service disruption on Claude Code."
+    for comp in payload.get("components") or []:
+        if not isinstance(comp, dict) or not _is_claude_component(comp.get("name")):
+            continue
+        if (comp.get("status") or "operational").lower() != "operational":
+            return f"{comp.get('name', '').strip()} is degraded."
     return None
 
 
