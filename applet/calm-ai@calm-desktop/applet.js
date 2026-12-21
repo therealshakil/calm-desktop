@@ -429,7 +429,7 @@ class CalmAI extends Applet.Applet {
         const state = row.state || "normal";
         let numText = typeof row.rem === "number" ? row.rem + "%" : (row.val || "");
         if (state === "paused") numText = "paused";
-        if (state === "refilled") numText = "refilled";
+        if (state === "refilled") numText = "full again";
         const strong = state === "low" || state === "paused";
 
         const text = new St.BoxLayout({ vertical: true, y_align: Clutter.ActorAlign.CENTER });

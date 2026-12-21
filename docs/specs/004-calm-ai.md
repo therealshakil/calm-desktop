@@ -108,7 +108,7 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   The ink slice is what's left, filling clockwise from 12 like a clock.
   (A time-left mark on the rim was tried and dropped on 2026-12-21: at 26 px it read as a handle, not a mark.)
   Beside each pie, the percentage and the refill clock.
-  Low reads bold, paused is an empty rim, and a window that refilled since the last reading is a dim full disc marked `refilled · next turn`.
+  Low reads bold, paused is an empty rim, and a window that refilled since the last reading is a dim full disc marked `full again · next turn`.
   An extra Antigravity pool, when touched, takes its own row.
   Sessions keep the rule below, with a filled dot for waiting and a hollow one for busy.
   The collector adds `window`, `pool`, `rem`, `reset` and `state` to each row; `label`, `val` and `tone` stay for `--print`.
