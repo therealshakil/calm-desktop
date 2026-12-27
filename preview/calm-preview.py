@@ -51,7 +51,8 @@ PDF_PAGES = 40
 FIRST_LINES, FIRST_MD = 60, 4 * 1024
 IMAGES = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml", "image/bmp",
           "image/x-icon", "image/vnd.microsoft.icon"}
-ASIDE = (".pdf", ".epub", ".zip", ".cbz", ".tar", ".tgz", ".gz", ".xz", ".bz2", ".xpi")
+ASIDE = (".pdf", ".epub", ".zip", ".cbz", ".tar", ".tgz", ".gz", ".xz", ".bz2", ".xpi",
+         ".eml", ".ttf", ".otf", ".woff", ".woff2", ".ttc", ".deb")
 CANT = "This one can't be opened from here."
 PART = '<p class="end">This is the first part of the file.</p>'
 DATA = ("JSON", "YAML", "TOML", "INI")  # here the keys carry the weight
@@ -277,7 +278,7 @@ class Preview:
         self.paper = {t: Gdk.RGBA() for t in ("light", "dark")}
         for t, block in (("light", tokens), ("dark", tokens[tokens.index('[data-theme="dark"] {'):])):
             self.paper[t].parse(re.search(r"--calm-bg:\s*(#\w+)", block)[1])
-        csp = "default-src 'none'; img-src file: data:; style-src 'unsafe-inline'; font-src data:"
+        csp = "default-src 'none'; img-src file: data:; style-src 'unsafe-inline'; font-src data: file:"
         self.web.load_html('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s">'
                            "<style>%s\n%s\n%s</style><body>" % (
                                csp, tokens, yrsa, (HERE / "calm-preview.css").read_text()), "file:///")

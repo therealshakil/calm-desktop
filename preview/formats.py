@@ -4,6 +4,8 @@ Only reads, in memory: nothing is unpacked to disk, no file brings its own scrip
 and every read from inside another file has a limit.
 """
 import base64
+import email
+import email.policy
 import html
 import io
 import itertools
@@ -12,16 +14,19 @@ import re
 import subprocess
 import tarfile
 import time
+import unicodedata
 import zipfile
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
-from gi.repository import GdkPixbuf, GLib
+from gi.repository import GdkPixbuf, GLib, Pango
 
 MEMBER_MAX = 64 * 1024 * 1024   # the most read from any one file inside another
 TILES, LISTED, COUNTED = 24, 300, 20000   # pictures shown, names listed, and names looked at, in one archive
 BOOK_TEXT = 60 * 1000           # how much of a book to lay out: a good long look, not the whole of it
+READY = {"png": b"\x89PNG\r\n", "jpeg": b"\xff\xd8\xff"}
 esc = html.escape
 
 
@@ -29,6 +34,9 @@ esc = html.escape
 
 def picture(raw, wide, high):
     """A picture no larger than it needs to be, as a data address, or None when it can't be drawn."""
+    ready = next((k for k, mark in READY.items() if raw.startswith(mark)), None)
+    if ready and len(raw) < 2_000_000 and wide >= 1000:  # shown large anyway, so as it is: far quicker than redrawing
+        return "data:image/%s;base64,%s" % (ready, base64.b64encode(raw).decode())
     loader = GdkPixbuf.PixbufLoader()
 
     def shrink(_loader, w, h):
@@ -302,10 +310,160 @@ def archive(path, box=None):
     return page, itertools.chain((tile(n, look) for n, look in tiles if look), (listing(box.sizes) for _ in "1" if len(names) > 1 or not seen))
 
 
+# --- email ---
+
+def letter(path):
+    """Who, when, what about, then the message with the pictures it carries. Nothing is fetched."""
+    with open(path, "rb") as f:
+        mail = email.message_from_binary_file(f, policy=email.policy.default)
+    parts = {(p["Content-ID"] or "").strip().strip("<>"): p for p in mail.walk() if p["Content-ID"]}
+    used = set()
+
+    def find(src):
+        name = unquote(src.removeprefix("cid:"))
+        if not src.startswith("cid:") or name not in parts:
+            return None
+        used.add(name)
+        return picture(parts[name].get_payload(decode=True) or b"", 1200, 1600)
+
+    body = mail.get_body(("html", "plain"))
+    text = body.get_content() if body else ""
+    if body and body.get_content_type() == "text/html":
+        text = clean(text, find, flat=True)[0]
+    else:
+        text = '<div class="plain">%s</div>' % esc(text)
+    when = mail["Date"].datetime.strftime("%-d %B %Y, %H:%M") if mail["Date"] and mail["Date"].datetime else ""
+    rows = "".join('<p><span class="quiet">%s</span> %s</p>' % (k, esc(str(mail[k]))) for k in ("From", "To", "Cc") if mail[k])
+    tiles = ""
+    for p in mail.walk():
+        name = p.get_filename()
+        if name and (p["Content-ID"] or "").strip().strip("<>") not in used:
+            tiles += tile(name, face(name, lambda: p.get_payload(decode=True)))
+    page = '<main class="md letter"><header><h1>%s</h1>%s<p class="quiet">%s</p></header>%s%s</main>' % (
+        esc(str(mail["Subject"] or "No subject")), rows, when, text, '<div class="box">%s</div>' % tiles if tiles else "")
+    return page, None
+
+
+# --- fonts ---
+
+LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 &?!@%()"
+FOX = "The quick brown fox jumps over the lazy dog."
+turns = itertools.count()
+
+
+def font(path):
+    """The font showing itself: two big letters, a line at several sizes, then its characters."""
+    said = subprocess.run(["fc-scan", "--format", "%{family[0]}\n%{style[0]}\n%{lang}\n%{charset}\n", path],
+                          capture_output=True, text=True, errors="replace", timeout=5).stdout.split("\n")
+    if len(said) < 4 or not said[3]:
+        return None, None
+    family, style, langs, ranges = said[:4]
+    has = set()
+    for r in ranges.split():
+        a, _, b = r.partition("-")
+        has.update(range(int(a, 16), int(b or a, 16) + 1))
+    letters = [chr(c) for c in sorted(has) if unicodedata.category(chr(c))[0] in "LNPS"]
+    line = FOX if all(ord(c) in has for c in FOX) else ""
+    langs = langs.split("|")
+    for lang in [x for x in ("ja", "ko", "zh-cn", "zh-tw") if x in langs] or (langs if len(langs) < 40 or not line else []):
+        # made for one script, so let it speak that
+        own = Pango.Language.from_string(lang).get_sample_string()
+        if any(ord(c) > 0x2ff and c.isalpha() for c in own) and all(ord(c) in has or c.isspace() for c in own):
+            line = own
+            break
+    line = line or "".join([c for c in letters if ord(c) >= 0x1f400][:16] or [c for c in letters if not c.isascii()][:24] or letters[:24])
+    big = "Aa" if line == FOX else "".join(c for c in line if unicodedata.category(c)[0] in "LNS")[:2]
+    basic = "".join("<p>%s</p>" % esc(p) for p in LATIN.split(" ")) if all(ord(c) in has or c == " " for c in LATIN) else ""
+    name = "shown%d" % next(turns)
+    page = ('<main class="font"><style>@font-face{font-family:%s;src:url("%s")}.font .its{font-family:%s}</style>'
+            '<h1>%s</h1><p class="quiet">%s · %s characters</p><div class="its huge">%s</div>%s'
+            '<div class="its basic">%s</div><div class="its glyphs">%s</div></main>') % (
+        name, esc(Path(path).as_uri()), name, esc(family), esc(style), f"{len(letters):,}", esc(big),
+        "".join('<p class="its" dir="auto" style="font-size:%dpx">%s</p>' % (px, esc(line)) for px in (42, 28, 19, 14)),
+        basic, "".join("<span>%s</span>" % esc(c) for c in letters[:240]))
+    return page, None
+
+
+# --- packages and torrents ---
+
+def package(path):
+    """A .deb: what it is, then its icon and what it would put where."""
+    said = subprocess.run(["dpkg-deb", "-f", path, "Package", "Version", "Installed-Size", "Maintainer", "Description"],
+                          capture_output=True, text=True, errors="replace", timeout=5).stdout
+    facts = dict(re.findall(r"^([\w-]+): (.*(?:\n .*)*)", said, re.M))
+    if "Package" not in facts:
+        return None, None
+    short, _, long = facts.get("Description", "").partition("\n")
+    long = re.sub(r"\n (?=\S)", " ", "\n" + long).replace("\n .", "\n\n").strip()
+    size = facts.get("Installed-Size", "")
+    about = " · ".join(x for x in ("Version " + facts.get("Version", "?"),
+                                   GLib.format_size(int(size) * 1000) + " installed" if size.isdigit() else "") if x)
+    page = ('<main class="box app"><header><h1>%s</h1><p class="quiet">%s</p><p>%s</p><p class="quiet">%s</p></header></main>'
+            % (esc(facts["Package"]), esc(about), esc(short), esc(long)))
+    return page, contents(path)
+
+
+def contents(path):
+    """One pass through a package, keeping the names and its largest icon."""
+    run = subprocess.Popen(["dpkg-deb", "--fsys-tarfile", path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    sizes, best, icon = {}, 0, None
+    try:
+        with tarfile.open(fileobj=run.stdout, mode="r|") as tar:
+            for m in tar:
+                if not m.isfile() or len(sizes) >= COUNTED:
+                    continue
+                sizes[m.name.removeprefix("./")] = m.size
+                at = re.search(r"/(?:icons/.*?(\d+)x\d+.*/apps|(pixmaps))/[^/]+\.png$", m.name)
+                if at and int(at[1] or 48) > best and m.size < 2_000_000:
+                    best, icon = int(at[1] or 48), tar.extractfile(m).read()
+    except (tarfile.TarError, OSError):
+        pass
+    finally:
+        run.kill()
+        run.wait()
+    src = picture(icon, 256, 256) if icon else None
+    yield '<img class="icon" src="%s" alt="">' % src if src else ""
+    yield listing(sizes) if sizes else ""
+
+
+def bencoded(raw, at=0):
+    """One value from a torrent, and where the next begins."""
+    c = raw[at:at + 1]
+    if c == b"i":
+        end = raw.index(b"e", at)
+        return int(raw[at + 1:end]), end + 1
+    if c in (b"l", b"d"):
+        got, at = [], at + 1
+        while raw[at:at + 1] != b"e":
+            one, at = bencoded(raw, at)
+            got.append(one)
+        return (got if c == b"l" else dict(zip(got[::2], got[1::2]))), at + 1
+    colon = raw.index(b":", at)
+    end = colon + 1 + int(raw[at:colon])
+    return raw[colon + 1:end], end
+
+
+def torrent(path):
+    """What a torrent would bring. The files themselves aren't here."""
+    with open(path, "rb") as f:
+        info = bencoded(f.read(16 * 1024 * 1024))[0][b"info"]
+    words = lambda b: b.decode("utf-8", "replace")
+    name = words(info[b"name"])
+    sizes = {"/".join(map(words, f[b"path"])): f[b"length"] for f in info.get(b"files", [])} or {name: info[b"length"]}
+    n = len(sizes)
+    page = '<main class="box"><header><h1>%s</h1><p class="quiet">A torrent for %s · %s</p></header>%s</main>' % (
+        esc(name), "1 file" if n == 1 else f"{n:,} files", GLib.format_size(sum(sizes.values())), listing(sizes))
+    return page, None
+
+
 # --- which reader for which file ---
 
 READERS = {"application/epub+zip": book, "application/zip": archive, "application/x-compressed-tar": archive,
            "application/x-tar": archive, "application/x-xz-compressed-tar": archive,
            "application/x-bzip-compressed-tar": archive, "application/vnd.comicbook+zip": archive,
-           "application/x-xpinstall": archive}
-BROKEN = (zipfile.BadZipFile, tarfile.TarError, ElementTree.ParseError, StopIteration, ValueError, KeyError, EOFError)
+           "application/x-xpinstall": archive, "message/rfc822": letter,
+           "application/vnd.debian.binary-package": package, "application/x-deb": package,
+           "application/x-bittorrent": torrent,
+           **dict.fromkeys(("font/ttf", "font/otf", "font/woff", "font/woff2", "font/collection"), font)}
+BROKEN = (zipfile.BadZipFile, tarfile.TarError, ElementTree.ParseError, StopIteration, ValueError, KeyError, EOFError,
+          AttributeError, LookupError, TypeError, RecursionError)

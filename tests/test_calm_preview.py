@@ -65,6 +65,26 @@ class Read(unittest.TestCase):
             for part in ("5 files", "<th colspan=\"2\">sub</th>", "<td>a.b</td>", "<td>bad.pdf</td>"):
                 self.assertIn(part, page + rest)
 
+    def test_an_email_shows_its_words_and_fetches_nothing(self):
+        raw = (b"From: A <a@b.c>\nSubject: Tea\nMIME-Version: 1.0\nContent-Type: text/html\n\n"
+               b"<table><tr><td>Four o'clock<img src='http://x.y/z.png'><script>x()</script></td></tr></table>")
+        page, _ = self.page("a.eml", raw)
+        self.assertIn("<h1>Tea</h1>", page)
+        self.assertIn("Four o&#x27;clock", page)
+        for bad in ("<img", "script", "x.y"):
+            self.assertNotIn(bad, page)
+
+    def test_a_torrent_says_what_it_would_bring(self):
+        page, _ = self.page("a.torrent", b"d4:infod5:filesld6:lengthi5e4:pathl1:d5:b.txteee4:name3:<x>ee")
+        self.assertIn("A torrent for 1 file", page)
+        self.assertIn("<td>b.txt</td>", page)
+        self.assertIn("&lt;x&gt;", page)
+
+    def test_broken_ones_get_the_card(self):
+        for name, raw in (("a.torrent", b"d4:infoi"), ("a.torrent", b"l" * 5000), ("a.epub", b"PK\3\4no"), ("a.zip", b"PK\3\4no"),
+                          ("a.deb", b"!<arch>\nno"), ("a.ttf", b"\0\1\0\0no"), ("a.eml", b"\0"), ("a.tar.gz", b"\x1f\x8bno")):
+            self.assertIn("card" if name != "a.eml" else "<main", self.page(name, raw)[0], name)
+
     def test_long_text_is_cut_and_says_so(self):
         _, rest = self.page("a.txt", b"line\n" * 300000)
         self.assertIn("This is the first part of the file.", rest)
