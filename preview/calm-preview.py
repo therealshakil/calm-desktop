@@ -14,6 +14,7 @@ import itertools
 import json
 import re
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -31,6 +32,8 @@ from pygments.token import Comment, Keyword, Name, Punctuation, String  # noqa: 
 from pygments.util import ClassNotFound  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import formats  # noqa: E402
 CALM = Path.home() / ".local/share/calm/live"
 NAME, PATH = "org.nemo.Preview", "/org/nemo/Preview"
 FACES = """<node>
@@ -48,6 +51,7 @@ PDF_PAGES = 40
 FIRST_LINES, FIRST_MD = 60, 4 * 1024
 IMAGES = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml", "image/bmp",
           "image/x-icon", "image/vnd.microsoft.icon"}
+ASIDE = (".pdf", ".epub", ".zip", ".cbz", ".tar", ".tgz", ".gz", ".xz", ".bz2", ".xpi")
 CANT = "This one can't be opened from here."
 PART = '<p class="end">This is the first part of the file.</p>'
 DATA = ("JSON", "YAML", "TOML", "INI")  # here the keys carry the weight
@@ -200,14 +204,25 @@ def read(gfile):
         if mime == "application/pdf":
             page, rest = pdf(gfile.get_path()) if gfile.get_path() else (None, None)
             return name, page or card(info, name, CANT), rest
+        if mime in formats.READERS and gfile.get_path():
+            page, rest = formats.READERS[mime](gfile.get_path())
+            return name, page or card(info, name), rest
         stream = gfile.read(None)
         raw = stream.read_bytes(TEXT_MAX + 1, None).get_data()
         stream.close(None)
     except (GLib.Error, subprocess.SubprocessError, OSError):
         return name, card(None, name), None
+    except formats.BROKEN:
+        return name, card(info, name, CANT), None
     cut = len(raw) > TEXT_MAX
     text = decode(raw[:TEXT_MAX], cut)
     if text is None:
+        if raw.startswith(b"PK\3\4") and mime not in formats.READERS and gfile.get_path():  # a zip under another name
+            try:
+                page, rest = formats.archive(gfile.get_path())
+                return name, page or card(info, name), rest
+            except formats.BROKEN:
+                pass
         return name, card(info, name), None
     text = text.replace("\r\n", "\n")
     end = PART if cut else ""
@@ -357,7 +372,7 @@ class Preview:
             self.pending = uri
             return
         gfile = Gio.File.new_for_uri(uri)
-        if uri.lower().endswith(".pdf"):  # drawn by another program, so it's waited for off to the side
+        if uri.lower().endswith(ASIDE):  # these take a moment, so they're waited for off to the side
             threading.Thread(target=lambda: GLib.idle_add(self.put, turn, gfile, *read(gfile)), daemon=True).start()
         else:
             self.put(turn, gfile, *read(gfile))

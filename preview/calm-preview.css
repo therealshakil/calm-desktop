@@ -46,6 +46,29 @@ th, td { text-align: left; vertical-align: top; padding: 0.45em 1.4em 0.45em 0; 
 .pdf { max-width: 820px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; }
 .pdf img { display: block; width: 100%; margin: 0 0 1.2rem; }
 
+/* A book: its cover and particulars, then the opening pages */
+.book header { display: flex; gap: 2.2rem; align-items: center; min-height: calc(100vh - 8rem); margin: 0 0 3rem; }
+.book header img { width: 260px; flex: none; }
+.book header h1 { margin: 0 0 0.4em; }
+.book header p { margin: 0 0 0.3em; }
+.blurb { margin-top: 1.2rem; font-size: 15px; line-height: 1.6; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 11; overflow: hidden; }
+.book section { margin: 0 0 3.5rem; }
+.book section img { display: block; width: auto; height: auto; margin: 0 auto 1.1em; max-height: 92vh; }
+
+/* An archive: a contact sheet, then every name */
+.box { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 32px 28px; max-width: 800px; margin: 0 auto; padding: 40px 32px 60px; }
+.box header, .box .files, .box .end { flex: 0 0 100%; }
+.box h1 { margin: 0 0 0.2em; font-size: 1.6rem; overflow-wrap: anywhere; }
+.box header p { margin: 0; }
+figure { margin: 0; width: 224px; text-align: center; }
+figure img { display: block; max-width: 100%; max-height: 300px; margin: 0 auto; }
+figcaption { margin-top: 0.6rem; font-size: 13px; line-height: 1.4; color: var(--calm-dim); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.paper { height: 300px; padding: 1.1rem 1rem; overflow: hidden; background: var(--calm-card); text-align: left; font: 8px/1.6 'IBM Plex Mono'; white-space: pre-wrap; overflow-wrap: anywhere; }
+.files { margin: 1.4rem 0 0; font-size: 15px; }
+.files td { padding: 0.3em 1.4em 0.3em 0; border: 0; overflow-wrap: anywhere; }
+.files td + td { padding-right: 0; text-align: right; white-space: nowrap; color: var(--calm-dim); }
+.files th { padding: 1.1em 0 0.3em; border: 0; font-weight: 700; overflow-wrap: anywhere; }
+
 /* One image, or the small card */
 .middle { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; }
 .middle img { max-width: 100%; max-height: calc(100vh - 3rem); object-fit: contain; }
