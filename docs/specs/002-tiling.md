@@ -46,6 +46,9 @@ It sets the Thirds layout and turns gTile on.
 Cinnamon writes gTile's settings back while it runs, so the script edits them with gTile switched off.
 
 gTile has no gap setting and no thirds in its auto-tiling, so `gtile-gap-patch.py` adds them to its code.
+It also fixes a fault in gTile's clicks.
+gTile acted as the mouse went down and hid its grid, so the button never let go of the pointer, and the next click ran that same button again wherever it landed.
+Its auto-tile buttons and grid squares now act once the click is finished.
 Each goes in whole or not at all, and it does nothing if they're already there as written.
 When our own code changes, it starts again from gTile's untouched original.
 After patching, it switches gTile off and on so they take effect without a logout.
@@ -61,6 +64,6 @@ If an update reshapes gTile past patching, a quiet notification says so once for
 ## Constitution Check
 
 1. **Serves:** I (a key, a glance, done), IX (Cinnamon stays; no new desktop).
-2. **Violates:** none, though it isn't small. Two outside additions, chosen by Shakil: gTile (GPL, from Cinnamon's own Spices site, fetched unpinned with no checksum, as Cinnamon itself does) and xdotool (Ubuntu's archive). Four pieces of our own to keep: `tiling.py`, a ~250-line patcher that edits gTile's code, a systemd path and service pair, and the `calm-tile` applet. The patcher is the largest moving part; it undoes by switching the watcher off.
+2. **Violates:** none, though it isn't small. Two outside additions, chosen by Shakil: gTile (GPL, from Cinnamon's own Spices site, fetched unpinned with no checksum, as Cinnamon itself does) and xdotool (Ubuntu's archive). Four pieces of our own to keep: `tiling.py`, a ~270-line patcher that edits gTile's code, a systemd path and service pair, and the `calm-tile` applet. The patcher is the largest moving part; it undoes by switching the watcher off.
 3. **Subtracts:** dragging and resizing windows by hand.
 4. **Calm:** no motion, gTile's animation off; a failed patch is a quiet note, never an alarm.

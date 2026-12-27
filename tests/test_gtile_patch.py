@@ -12,7 +12,8 @@ spec = importlib.util.spec_from_file_location("gtile_patch", HERE / "gtile-gap-p
 gp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gp)
 NODE = shutil.which("node")
-BARE = "".join(anchor + "\n" for _, edits in gp.PATCHES[:2] for anchor, _ in edits)
+# each anchor once: the two buttons go in at the same places
+BARE = "\n".join(dict.fromkeys(anchor for _, edits in gp.PATCHES for anchor, _ in edits))
 
 STAGE = """
 const TOOLTIPS = {}, _ = (s) => s, addSignals = null, __decorate = (d, c) => c;
@@ -50,6 +51,11 @@ class Patches(unittest.TestCase):
         self.assertIn(gp.MARKER, new)
         self.assertNotIn("AutoTileThirds", new)
         self.assertNotIn("AutoTileColumns", new)
+
+    def test_buttons_that_close_the_grid_wait_for_the_whole_click(self):
+        new, _ = gp.patched(BARE)
+        self.assertNotIn("actor.connect('button-press-event'", new)
+        self.assertEqual(new.count("this.actor.connect('clicked'"), 2)
 
     def test_a_gtile_with_only_the_older_patches_gets_the_new_one(self):
         every, gp.PATCHES = gp.PATCHES, gp.PATCHES[:2]

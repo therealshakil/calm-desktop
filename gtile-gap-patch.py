@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Re-apply our changes to the gTile Cinnamon extension when they're missing: an even gap around tiles,
-"Auto tile 1/3 and 2/3" (Super+G, then 5) and "Auto tile three columns" (Super+G, then 6).
+"Auto tile 1/3 and 2/3" (Super+G, then 5), "Auto tile three columns" (Super+G, then 6), and buttons
+that let go of the pointer.
 
 Safe to run any time: it does nothing if every gTile.js already has them as written here.
 Run by systemd/gtile-gap-patch.path (on any change to gTile) and .service (at login).
@@ -121,8 +122,18 @@ COLUMNS = button("AutoTileColumns", "columns", "Auto tile three columns", 6, 5,
             }
 """)
 
+# gTile acts on the press and hides its grid, so the button never sees the release, keeps hold of the pointer,
+# and swallows the next click wherever it lands. Acting on the finished click lets go first.
+CLICK_MARKER = "Local patch: act on the finished click"
+PRESSES = [
+    "        this.actor.connect('button-press-event', this._onButtonPress);\n        if (TOOLTIPS[classname]) {\n",
+    "        this.actor.connect('button-press-event', () => this._onButtonPress(false));\n",
+]
+CLICKS = (CLICK_MARKER, [(press, note + press.replace("button-press-event", "clicked")) for press, note in
+                         zip(PRESSES, (f"        // {CLICK_MARKER}, so the button lets go of the pointer.\n", ""))])
+
 # Each: what marks it as done, then where it goes and what goes there. All of one goes in, or none of it.
-PATCHES = [(MARKER, [(ANCHOR, ANCHOR + PATCH)]), THIRDS, COLUMNS]
+PATCHES = [(MARKER, [(ANCHOR, ANCHOR + PATCH)]), THIRDS, COLUMNS, CLICKS]
 
 ICONS = {
     "thirds": '<rect x="2" y="2" width="6" height="9"/><rect x="2" y="13" width="6" height="9"/><rect x="10" y="2" width="12" height="20"/>',
@@ -171,7 +182,7 @@ def patch_file(path):
     # Ours already: start again from the original, so a change to our patches gets in.
     new, missed = patched(read(path + ".orig") if ours and os.path.exists(path + ".orig") else src)
     if missed:
-        notify_once(path, "gTile changed shape after an update, so the gap or an auto-tile button couldn't be added this time. "
+        notify_once(path, "gTile changed shape after an update, so one of our changes couldn't be added this time. "
                           "Tiling still works.")
     if new == src:
         return False
