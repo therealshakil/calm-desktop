@@ -4,6 +4,8 @@ const Applet = imports.ui.applet;
 const PopupMenu = imports.ui.popupMenu;
 const Util = imports.misc.util;
 const Gio = imports.gi.Gio;
+const Clutter = imports.gi.Clutter;
+const { WorkspaceOsd } = imports.ui.workspaceOsd;
 
 const SCRIPT = "/home/shakil/Projects/calm-desktop/calm-mode.py";
 const MODES = [  // [mode, label, icon, apps theme, desktop theme]
@@ -11,6 +13,15 @@ const MODES = [  // [mode, label, icon, apps theme, desktop theme]
     ["mixed", "Mixed", "weather-few-clouds-symbolic", "calm-paper", "calm-ink"],
     ["dark", "Dark", "weather-clear-night-symbolic", "calm-ink", "calm-ink"],
 ];
+
+// The workspace popup sits in the centre of the screen; Cinnamon fixes it to the bottom, with no setting for it.
+const osdDisplay = WorkspaceOsd.prototype.display;
+
+function centredDisplay(...args) {
+    this.y_align = Clutter.ActorAlign.CENTER;
+    this._vbox.set_style("margin-bottom: 0;");
+    osdDisplay.apply(this, args);
+}
 
 class CalmMode extends Applet.IconApplet {
     constructor(orientation, panelHeight, instanceId) {
@@ -34,6 +45,7 @@ class CalmMode extends Applet.IconApplet {
             [this.shell, this.shell.connect("changed::name", () => this.refresh())],
         ];
         this.refresh();
+        WorkspaceOsd.prototype.display = centredDisplay;
     }
 
     refresh() {
@@ -54,6 +66,7 @@ class CalmMode extends Applet.IconApplet {
 
     on_applet_removed_from_panel() {
         for (const [settings, id] of this.ids) settings.disconnect(id);
+        WorkspaceOsd.prototype.display = osdDisplay;
     }
 }
 
