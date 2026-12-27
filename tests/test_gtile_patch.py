@@ -71,15 +71,15 @@ class Patches(unittest.TestCase):
     @unittest.skipUnless(NODE, "needs node")
     def test_which_window_goes_where(self):
         self.assertEqual(self.tiled(("a", 0)), {})
-        self.assertEqual(self.tiled(("me", 0), ("b", 900)), {"b": [0, 27, 640, 1053], "me": [640, 27, 1280, 1053]})
+        self.assertEqual(self.tiled(("me", 0), ("b", 900)), {"me": [0, 27, 640, 1053], "b": [640, 27, 1280, 1053]})
         three = self.tiled(("me", 0, 27), ("low", 1280, 500), ("high", 640, 27))
-        self.assertEqual(three, {"high": [0, 27, 640, 527], "low": [0, 554, 640, 526], "me": [640, 27, 1280, 1053]})
+        self.assertEqual(three, {"me": [0, 27, 640, 1053], "high": [640, 27, 1280, 527], "low": [640, 554, 1280, 526]})
         again = self.tiled(*((n, *three[n][:2]) for n in ("me", "low", "high")))
         self.assertEqual(again, three)
 
     @unittest.skipUnless(NODE, "needs node")
     def test_the_screenshot_tool_never_takes_a_place(self):
-        two = {"b": [0, 27, 640, 1053], "me": [640, 27, 1280, 1053]}
+        two = {"me": [0, 27, 640, 1053], "b": [640, 27, 1280, 1053]}
         self.assertEqual(self.tiled(("me", 0), ("Gnome-screenshot", 900), ("b", 500)), two)
         self.assertEqual(self.tiled(("Gnome-screenshot", 900), ("me", 0), ("b", 500)), two)
         self.assertNotIn("Gnome-screenshot", self.tiled(("me", 0), ("Gnome-screenshot", 900), cls="AutoTileColumns"))

@@ -89,18 +89,18 @@ let %(cls)s = class %(cls)s extends ActionButton {
 
 
 THIRDS = button("AutoTileThirds", "thirds", "Auto tile 1/3 and 2/3", 5, 4,
-                "The window you're in takes 2/3 on the right; the others stack in the 1/3 on the left.", """\
+                "The window you're in takes 1/3 on the left; the others stack in the 2/3 on the right.", """\
             const rect = (w) => w.get_frame_rect();
             others.sort((a, b) => rect(a).y - rect(b).y || rect(a).x - rect(b).x);
             const third = Math.round(width / 3);
             const down = (row) => y + Math.round(height * row / others.length);
             others.forEach((w, row) => {
                 this.app.platform.reset_window(w);
-                this.app.platform.move_resize_window(w, x, down(row), third, down(row + 1) - down(row));
+                this.app.platform.move_resize_window(w, x + third, down(row), width - third, down(row + 1) - down(row));
             });
             if (others.length) {
                 this.app.platform.reset_window(focused);
-                this.app.platform.move_resize_window(focused, x + third, y, width - third, height);
+                this.app.platform.move_resize_window(focused, x, y, third, height);
             }
 """)
 
@@ -136,7 +136,7 @@ CLICKS = (CLICK_MARKER, [(press, note + press.replace("button-press-event", "cli
 PATCHES = [(MARKER, [(ANCHOR, ANCHOR + PATCH)]), THIRDS, COLUMNS, CLICKS]
 
 ICONS = {
-    "thirds": '<rect x="2" y="2" width="6" height="9"/><rect x="2" y="13" width="6" height="9"/><rect x="10" y="2" width="12" height="20"/>',
+    "thirds": '<rect x="2" y="2" width="6" height="20"/><rect x="10" y="2" width="12" height="9"/><rect x="10" y="13" width="12" height="9"/>',
     "columns": '<rect x="2" y="2" width="5.3" height="20"/><rect x="9.3" y="2" width="5.3" height="20"/>'
                '<rect x="16.7" y="2" width="5.3" height="9"/><rect x="16.7" y="13" width="5.3" height="9"/>',
 }

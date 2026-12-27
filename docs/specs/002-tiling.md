@@ -4,6 +4,7 @@
 
 **Changed since:** on 2026-12-27 Shakil asked for auto-tiled thirds, when asked rather than by itself. See "Auto tile 1/3 and 2/3".
 Later that day: three columns too, and `5` always giving 1/3 and 2/3, however many windows are open.
+Then the sides swapped: the window you're in takes the 1/3 on the left.
 
 Put any window into a third, or two thirds, of the screen from the keyboard.
 Cinnamon snaps to halves and quarters on its own, but not to thirds.
@@ -23,9 +24,9 @@ Cinnamon snaps to halves and quarters on its own, but not to thirds.
 
 ### Auto tile 1/3 and 2/3
 
-The window you're in takes two thirds, on the right.
-All the others share the third on the left, stacked in the top-to-bottom order they already have.
-To change the big one, go to another window and press `5` again.
+The window you're in takes one third, on the left.
+All the others share the two thirds on the right, stacked in the top-to-bottom order they already have.
+To change which one is on the left, go to another window and press `5` again.
 A window on its own is left as it is.
 
 It covers the workspace and screen you're on, and leaves minimised windows alone.

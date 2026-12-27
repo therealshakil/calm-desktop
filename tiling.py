@@ -4,7 +4,7 @@
 Installs the gTile extension from Cinnamon Spices if it isn't here, makes its
 second layout three even columns named "Thirds", and turns it on.
 Super+G opens the grid; 2 picks Thirds; arrows move, Shift+arrow widens, Enter places.
-5 tiles the open windows at once: 2/3 for the one you're in, the others stacked in 1/3.
+5 tiles the open windows at once: 1/3 for the one you're in, the others stacked in 2/3.
 6 tiles them in three columns, stacking any past three.
 Those and the 8 px gap come from gtile-gap-patch.py, kept in place by systemd/gtile-gap-patch.path.
 Safe to run again.
