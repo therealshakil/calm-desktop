@@ -1,5 +1,5 @@
 [Unit]
-Description=Re-apply the even-gap patch to gTile if it's missing
+Description=Re-apply the even gap and auto-tiled thirds to gTile if they're missing
 
 [Service]
 Type=oneshot

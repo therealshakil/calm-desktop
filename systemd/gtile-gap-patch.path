@@ -1,5 +1,5 @@
 [Unit]
-Description=Watch gTile for updates that remove the gap patch
+Description=Watch gTile for updates that remove our patches
 
 [Path]
 PathChanged=/home/shakil/.local/share/cinnamon/extensions/gTile@shuairan/5.4/gTile.js
