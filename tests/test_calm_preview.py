@@ -58,7 +58,7 @@ class Read(unittest.TestCase):
     def test_an_archive_lists_everything_and_shows_what_it_can(self):
         dot = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
         raw = self.zipped(p10_png=dot, p2_png=dot, sub__a_b=b"\0\1", bad_pdf=b"no", evil_cbz=b"PK")
-        for name in ("a.zip", "a.zip.1"):
+        for name in ("a.zip", "a.zip.1", "a.pdf"):
             page, rest = self.page(name, raw)
             self.assertEqual((page + rest).count("<img"), 2)
             self.assertLess((page + rest).index("p2.png"), (page + rest).index("p10.png"))

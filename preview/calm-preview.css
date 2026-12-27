@@ -71,7 +71,7 @@ figcaption { margin-top: 0.6rem; font-size: 13px; line-height: 1.4; color: var(-
 
 /* A package: its icon comes last and sits first */
 .app { justify-content: flex-start; }
-.app header p + p { margin-top: 0.8rem; font-size: 16px; }
+.app header p + p { margin-top: 0.8rem; font-size: 16px; white-space: pre-line; }
 .icon { order: -1; width: 128px; height: 128px; object-fit: contain; }
 
 /* An email */

@@ -197,16 +197,20 @@ def read(gfile):
             return name, card(info, name), None
         if info.get_size() == 0:
             return name, card(info, name, "Nothing in here yet."), None
+        path = gfile.get_path()
+        if path and not Gio.content_type_is_a(mime, "application/zip"):
+            with open(path, "rb") as f:
+                if f.read(4) == b"PK\3\4":  # a zip under another name
+                    mime = "application/zip"
         if mime in IMAGES:
-            path = gfile.get_path()
             if not path or not GdkPixbuf.Pixbuf.get_file_info(path)[0]:
                 return name, card(info, name, CANT), None
             return name, '<div class="middle"><img src="%s" alt="%s"></div>' % (esc(gfile.get_uri()), esc(CANT)), None
         if mime == "application/pdf":
-            page, rest = pdf(gfile.get_path()) if gfile.get_path() else (None, None)
+            page, rest = pdf(path) if path else (None, None)
             return name, page or card(info, name, CANT), rest
-        if mime in formats.READERS and gfile.get_path():
-            page, rest = formats.READERS[mime](gfile.get_path())
+        if mime in formats.READERS and path:
+            page, rest = formats.READERS[mime](path)
             return name, page or card(info, name), rest
         stream = gfile.read(None)
         raw = stream.read_bytes(TEXT_MAX + 1, None).get_data()
@@ -218,12 +222,6 @@ def read(gfile):
     cut = len(raw) > TEXT_MAX
     text = decode(raw[:TEXT_MAX], cut)
     if text is None:
-        if raw.startswith(b"PK\3\4") and mime not in formats.READERS and gfile.get_path():  # a zip under another name
-            try:
-                page, rest = formats.archive(gfile.get_path())
-                return name, page or card(info, name), rest
-            except formats.BROKEN:
-                pass
         return name, card(info, name), None
     text = text.replace("\r\n", "\n")
     end = PART if cut else ""

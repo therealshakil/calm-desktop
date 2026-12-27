@@ -394,13 +394,18 @@ def package(path):
     if "Package" not in facts:
         return None, None
     short, _, long = facts.get("Description", "").partition("\n")
-    long = re.sub(r"\n (?=\S)", " ", "\n" + long).replace("\n .", "\n\n").strip()
+    long = re.sub(r"\n (?! *[-*.])", " ", "\n" + long).replace("\n .", "\n\n").strip()
     size = facts.get("Installed-Size", "")
     about = " · ".join(x for x in ("Version " + facts.get("Version", "?"),
                                    GLib.format_size(int(size) * 1000) + " installed" if size.isdigit() else "") if x)
     page = ('<main class="box app"><header><h1>%s</h1><p class="quiet">%s</p><p>%s</p><p class="quiet">%s</p></header></main>'
             % (esc(facts["Package"]), esc(about), esc(short), esc(long)))
     return page, contents(path)
+
+
+def shown(icon):
+    src = picture(icon, 256, 256)
+    return '<img class="icon" src="%s" alt="">' % src if src else ""
 
 
 def contents(path):
@@ -414,15 +419,17 @@ def contents(path):
                     continue
                 sizes[m.name.removeprefix("./")] = m.size
                 at = re.search(r"/(?:icons/.*?(\d+)x\d+.*/apps|(pixmaps))/[^/]+\.png$", m.name)
-                if at and int(at[1] or 48) > best and m.size < 2_000_000:
+                if at and best < 128 and int(at[1] or 48) > best and m.size < 2_000_000:
                     best, icon = int(at[1] or 48), tar.extractfile(m).read()
+                    if best >= 128:  # large enough to show now, without waiting for the rest
+                        yield shown(icon)
     except (tarfile.TarError, OSError):
         pass
     finally:
         run.kill()
         run.wait()
-    src = picture(icon, 256, 256) if icon else None
-    yield '<img class="icon" src="%s" alt="">' % src if src else ""
+    if icon and best < 128:
+        yield shown(icon)
     yield listing(sizes) if sizes else ""
 
 

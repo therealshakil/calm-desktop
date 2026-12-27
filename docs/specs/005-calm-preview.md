@@ -2,6 +2,9 @@
 
 **Status:** locked — Shakil locked on 2026-12-27, after the Constitution steward's report · **Date:** 2026-12-27 · **Scope:** this laptop
 
+**Changed since:** on 2026-12-27 Shakil asked for the formats in the Downloads folder, one at a time,
+as visual as possible, with more lines where they're needed, "with restraint". See "More formats".
+
 Press space on a file in Nemo and read it, straight away, as a calm page.
 Press space again and it's gone.
 
@@ -53,13 +56,29 @@ instant, light on its feet, and good to read.
   First page, then the rest by scrolling. A later step, see below.
 - **Anything else** gets a small card: name, kind, size, date.
 
+### More formats
+
+| Format | What it shows |
+| --- | --- |
+| E-books (`.epub`) | the cover, title, author and blurb, then the opening pages |
+| Archives (`.zip`, `.cbz`, `.tar` and its compressed kinds) | a contact sheet: pictures, the covers of comics, books and PDFs, small papers of text; then every name and size |
+| Email (`.eml`) | subject, people and date, then the message with the pictures it carries |
+| Fonts | two large letters, a line at four sizes, then the characters, in the script the font was made for |
+| Packages (`.deb`) | icon, version, description, and the files it would install |
+| Torrents | the files it would bring, and their sizes |
+
+They're read in memory with limits, and nothing is unpacked to disk.
+Other people's HTML keeps only its words, plain structure and the pictures it carries.
+A zip under another name is still opened as a zip.
+
 ## Architecture
 
-Five pieces, in `calm-desktop`:
+Six pieces, in `calm-desktop`:
 
 | Path | Job |
 | --- | --- |
 | `preview/calm-preview.py` | Answers as `org.nemo.Preview`; one hidden, warm GTK 3 window holding a WebKitGTK page |
+| `preview/formats.py` | Books, archives, email, fonts, packages and torrents, with Python's own library and tools already installed |
 | `preview/calm-preview.css` | The look, built on calm's tokens |
 | `preview/calm-preview-nemo.py` | Small Nemo extension: passes on selection changes, Escape and Enter, only while a preview is open |
 | `preview/org.nemo.Preview.service` | Tells the desktop to start ours instead of Nemo's |
@@ -87,7 +106,8 @@ Nothing about what was previewed is kept.
   for text up to 100 KB once running. Measured over 20 opens.
 - **Memory:** under 300 MB at rest, counted without double-counting shared memory.
 - **At rest:** no timers, no polling, no processor use.
-- **Size:** about 500 lines in all.
+- **Size:** no fixed number since 2026-12-27; more where a format needs it, with restraint. About 1,170 lines now.
+- **Other formats:** the first screen within about half a second; the rest follows.
 
 Rendering alone took 60 to 115 ms in an offscreen test, so the speed budget is a fair stretch.
 The memory figure is a target; the test process was larger, but carried extra parts.
@@ -115,8 +135,8 @@ The memory figure is a target; the test process was larger, but carried extra pa
 
 ## What it doesn't do
 
-- No sound, video or font previews at first.
-  Nemo's previewer has viewers for these, so this is a real loss: they'd get the card.
+- No sound or video previews yet.
+  Nemo's previewer has viewers for these, so this is a real loss: they get the card.
 - No editing, searching, or copying from the preview.
 - No settings window.
 
@@ -142,7 +162,7 @@ nemo-preview is still installed, and answers again.
 ## Settled at the lock
 
 - **Code is ink only**, told apart by weight.
-- **Sound, video and fonts get the card** for now.
+- **Sound, video and fonts get the card** for now. (Fonts were added later the same day.)
 
 ## Constitution Check
 
@@ -151,6 +171,6 @@ nemo-preview is still installed, and answers again.
 2. **Violates:** none. The steward found no breakage on 2026-12-27;
    its five smaller findings are answered in this draft.
 3. **Subtracts:** the wait on every preview, the dark window, a settings screen;
-   leaves out sound, video, fonts and editing.
+   leaves out sound, video and editing.
 4. **Calm:** paper and ink both covered; no motion at all, so reduced motion is met;
    large, empty, missing, binary and undrawable files specified above.
