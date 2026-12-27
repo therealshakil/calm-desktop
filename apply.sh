@@ -66,7 +66,10 @@ systemctl --user enable --now gtile-gap-patch.path gtile-gap-patch.service
 # A grid button on the top bar does the same as Super+G. Needs xdotool once: pkexec apt install -y xdotool
 python3 -I /home/shakil/Projects/calm-desktop/calm-applet.py calm-tile@calm-desktop
 
-# 5f. AI status: quiet Still Vessel icon on the top bar showing Claude Code and Antigravity
+# 5f. Workspaces: One, Two, Three and more when wanted, a switcher by the menu, Super+number to go there.
+python3 -I /home/shakil/Projects/calm-desktop/workspaces.py
+
+# 5g. AI status: quiet Still Vessel icon on the top bar showing Claude Code and Antigravity
 # limits, confirmed public outages, and active local sessions. Spec: docs/specs/004-calm-ai.md
 ln -sf /home/shakil/Projects/calm-desktop/systemd/calm-ai-status.service /home/shakil/.config/systemd/user/calm-ai-status.service
 ln -sf /home/shakil/Projects/calm-desktop/systemd/calm-ai-status.timer /home/shakil/.config/systemd/user/calm-ai-status.timer

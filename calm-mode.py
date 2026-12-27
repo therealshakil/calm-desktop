@@ -26,6 +26,7 @@ iface = Gio.Settings.new("org.cinnamon.desktop.interface")
 gnome = Gio.Settings.new("org.gnome.desktop.interface")
 shell = Gio.Settings.new("org.cinnamon.theme")
 portal = Gio.Settings.new("org.x.apps.portal")
+wm = Gio.Settings.new("org.cinnamon.desktop.wm.preferences")
 background = Gio.Settings.new("org.cinnamon.desktop.background")
 _source = Gio.SettingsSchemaSource.get_default()
 dock = (Gio.Settings.new_with_path("net.launchpad.plank.dock.settings", "/net/launchpad/plank/docks/dock1/")
@@ -57,6 +58,16 @@ def desktop(theme):
         put(dock, "theme", theme)  # the dock themes share the names calm-ink / calm-paper
 
 
+def number_workspaces():
+    """One, Two, Three… by position, however they're added or closed. A name you chose yourself stays."""
+    words = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
+    names = wm.get_strv("workspace-names")
+    kept = [n if n and n not in words else None for n in names] + [None] * 9
+    want = [mine or word for mine, word in zip(kept, words)]
+    if names != want:
+        wm.set_strv("workspace-names", want)
+
+
 def apply(mode):
     a, d = MODES[mode]
     apps(a)
@@ -74,6 +85,8 @@ if cmd == "watch":
     desktop(shell.get_string("name"))
     iface.connect("changed::gtk-theme", lambda s, k: apps(s.get_string(k)))
     shell.connect("changed::name", lambda s, k: desktop(s.get_string(k)))
+    number_workspaces()
+    wm.connect("changed::workspace-names", lambda *_: number_workspaces())
     GLib.MainLoop().run()
 elif cmd in MODES:
     apply(cmd)
