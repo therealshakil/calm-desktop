@@ -430,6 +430,8 @@ class Preview:
             w, h = self.win.get_size()
             w, h = min(w, area.width), min(h, area.height - 40)
             self.win.resize(w, h)
+            self.win.set_opacity(0)
+            self.win.show()  # GTK forgets a position given while hidden, so: show it unseen, then place it
             x = min(max(frame.x + (frame.width - w) // 2, area.x), area.x + area.width - w)
             y = min(max(frame.y + (frame.height - h) // 2, area.y), area.y + area.height - h - 40)
             self.win.move(x, y)
