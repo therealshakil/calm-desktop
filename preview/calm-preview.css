@@ -1,0 +1,55 @@
+/* calm-preview: the page a file is read on. Colours are calm's tokens; hierarchy is weight, space and type. */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--calm-bg); color: var(--calm-fg); }
+body { font: 17px/1.7 'Atkinson Hyperlegible'; cursor: default; -webkit-user-select: none; }
+.quiet { color: var(--calm-dim); }
+
+/* Markdown: a finished page */
+.md { max-width: 42rem; margin: 0 auto; padding: 2.2rem 2rem 4rem; overflow-wrap: break-word; }
+.md > :first-child { margin-top: 0; }
+h1, h2, h3, h4, h5, h6 { font-family: 'Yrsa'; font-weight: 600; line-height: 1.2; margin: 1.9em 0 0.5em; }
+h1 { font-size: 2.3rem; }
+h2 { font-size: 1.75rem; }
+h3 { font-size: 1.4rem; }
+h4, h5, h6 { font-size: 1.2rem; }
+p, ul, ol, pre, table, blockquote { margin: 0 0 1.1em; }
+ul, ol { padding-left: 1.4em; }
+li { margin: 0.25em 0; }
+li > ul, li > ol { margin: 0; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--calm-dim); text-underline-offset: 0.18em; }
+blockquote { margin-left: 0; padding-left: 1.3em; color: var(--calm-dim); }
+hr { border: 0; margin: 2.4em 0; text-align: center; }
+hr::before { content: "·  ·  ·"; color: var(--calm-dim); white-space: pre; }
+code { font: 0.88em 'IBM Plex Mono'; background: var(--calm-card); border-radius: 4px; padding: 0.1em 0.3em; }
+pre { background: var(--calm-card); border-radius: 8px; padding: 1em 1.2em; font: 14px/1.6 'IBM Plex Mono'; white-space: pre-wrap; }
+pre code { font: inherit; background: none; padding: 0; }
+table { border-collapse: collapse; font-size: 0.95em; }
+th, td { text-align: left; vertical-align: top; padding: 0.45em 1.4em 0.45em 0; border-bottom: 1px solid var(--calm-line); }
+.md img { max-width: 100%; }
+
+/* Code: numbers in the margin, long lines wrap under themselves */
+.code { font: 14px/1.6 'IBM Plex Mono'; padding: 1.2rem 1.6rem 3rem 0; }
+.l { display: block; position: relative; padding-left: calc(4.6rem + var(--in)); text-indent: calc(0px - var(--in)); min-height: 1.6em; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.l::before { content: attr(data-n); position: absolute; left: 0; width: 3.4rem; text-align: right; text-indent: 0; color: var(--calm-dim); opacity: 0.7; }
+.text .l { padding-left: calc(2rem + var(--in)); }
+.text .l::before { content: none; }
+
+/* Told apart by weight and dim ink, never colour */
+.k, .n { font-weight: 600; }
+.c, .s, .p { color: var(--calm-dim); }
+
+.end { margin: 2rem 0 0; padding-left: 2rem; font: 15px/1.6 'Atkinson Hyperlegible'; color: var(--calm-dim); }
+.md .end { padding-left: 0; }
+
+/* PDF pages, one under another */
+.pdf { max-width: 820px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; }
+.pdf img { display: block; width: 100%; margin: 0 0 1.2rem; }
+
+/* One image, or the small card */
+.middle { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; }
+.middle img { max-width: 100%; max-height: calc(100vh - 3rem); object-fit: contain; }
+.card { text-align: center; overflow-wrap: anywhere; }
+.card h1 { margin: 0 0 0.3em; }
+.card p { margin: 0; }
+.card p + p { margin-top: 1.2em; }

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Calm preview
+Comment=Space in Nemo opens a file as a calm page
+Exec=python3 -I /home/shakil/Projects/calm-desktop/preview/calm-preview.py
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

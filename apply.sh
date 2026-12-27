@@ -85,6 +85,13 @@ gsettings set org.nemo.preferences show-icon-view-icon-toolbar false
 gsettings set org.nemo.preferences show-list-view-icon-toolbar false
 gsettings set org.nemo.preferences show-edit-icon-toolbar false
 
+# 6b. Previews: space in Nemo opens calm-preview. Spec: docs/specs/005-calm-preview.md
+# Uses what Mint already has, plus Nemo's Python support (python-nemo). Restart Nemo after: nemo -q
+mkdir -p /home/shakil/.local/share/dbus-1/services /home/shakil/.local/share/nemo-python/extensions /home/shakil/.config/autostart
+ln -sf /home/shakil/Projects/calm-desktop/preview/org.nemo.Preview.service /home/shakil/.local/share/dbus-1/services/org.nemo.Preview.service
+ln -sf /home/shakil/Projects/calm-desktop/preview/calm-preview-nemo.py /home/shakil/.local/share/nemo-python/extensions/calm-preview-nemo.py
+ln -sf /home/shakil/Projects/calm-desktop/autostart/calm-preview.desktop /home/shakil/.config/autostart/calm-preview.desktop
+
 # 7. Light and dark: calm-mode follows the theme (wallpaper, icons, panel, apps) from login onward.
 mkdir -p /home/shakil/.config/autostart
 ln -sf /home/shakil/Projects/calm-desktop/autostart/calm-mode.desktop /home/shakil/.config/autostart/calm-mode.desktop

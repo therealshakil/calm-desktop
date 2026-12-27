@@ -43,8 +43,9 @@ instant, light on its feet, and good to read.
   It starts from the stylesheet already made for the Mac, `qlmarkdown-calm-ink`,
   without its ruled lines under headings, its clay links, or its system-font stand-ins.
   Links are underlined ink.
-- **The faces** come from calm's own `calm-fonts.css`, which carries all four.
-  Yrsa isn't installed on this laptop, so the page brings it along.
+- **The faces:** Yrsa isn't installed on this laptop, so the page brings it along from calm's `calm-fonts.css`.
+  Atkinson Hyperlegible and IBM Plex Mono are installed, and used from there:
+  calm's file has one weight of Plex, and code told apart by weight needs two.
 - **Code and JSON** in IBM Plex Mono with quiet line numbers.
   Told apart by weight and dim ink, not colour, as on the Mac.
 - **Images** fitted to the window on plain paper.

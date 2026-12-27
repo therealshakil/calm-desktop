@@ -13,7 +13,7 @@ Part of the calm suite — it inherits calm's Constitution, identity, and voice 
 Two themes, calm-ink and calm-paper, rebuilt from Mint's own Mint-Y.
 Atkinson Hyperlegible across the interface.
 No animations, no badges, small quiet notification popups, nothing on the desktop but the Kijani wallpaper.
-Nemo with less chrome, and Firefox with AI blocked and calm-firefox's declutter.
+Nemo with less chrome, space to read any file as a calm page ([spec 005](./docs/specs/005-calm-preview.md)), and Firefox with AI blocked and calm-firefox's declutter.
 A macOS-like layout: a slim top bar and a centred Plank Reloaded dock, both in ink or paper.
 Windows tile into even thirds with gTile (Super+G, then 2, or the grid button on the top bar), with an 8 px gap between them.
 A small Still Vessel icon on the top bar shows Claude Code and Antigravity limits, confirmed outages, and active local sessions ([spec 004](./docs/specs/004-calm-ai.md)).
