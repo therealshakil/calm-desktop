@@ -56,7 +56,7 @@ gsettings set org.cinnamon.desktop.screensaver date-format '%A %-e %B'
 # Run with sudo, and again after rebuilding the themes: sudo sh /home/shakil/Projects/calm-desktop/login-screen.sh
 
 # 5e. Tiling: gTile, with an even-thirds layout and an 8 px gap kept in place across gTile updates.
-# Super+G opens the grid; 2 picks Thirds; 5 tiles open windows into thirds, 6 into three columns. Spec: docs/specs/002-tiling.md
+# Super+G opens the grid; 2 picks Thirds; 5 tiles open windows into 1/3 and 2/3, 6 into three columns. Spec: docs/specs/002-tiling.md
 python3 -I /home/shakil/Projects/calm-desktop/tiling.py
 mkdir -p /home/shakil/.config/systemd/user
 ln -sf /home/shakil/Projects/calm-desktop/systemd/gtile-gap-patch.path /home/shakil/.config/systemd/user/gtile-gap-patch.path

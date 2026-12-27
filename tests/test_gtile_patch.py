@@ -3,6 +3,7 @@ import importlib.util
 import json
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -18,7 +19,7 @@ const TOOLTIPS = {}, _ = (s) => s, addSignals = null, __decorate = (d, c) => c;
 class ActionButton { emit(name) { done.push(name); } connect() {} }
 const getUsableScreenArea = () => [0, 27, 1920, 1053];
 const done = [], placed = {};
-const win = (name, x, y = 0) => ({ name, get_frame_rect: () => ({ x, y, width: 100 }) });
+const win = (name, x, y = 0) => ({ name, get_wm_class: () => name, get_frame_rect: () => ({ x, y, width: 100 }) });
 const [focus, ...rest] = JSON.parse(process.argv[1]).map((w) => win(...w));
 const app = { FocusMetaWindow: focus, CurrentMonitor: {}, GetNotFocusedWindowsOfMonitor: () => rest,
               platform: { reset_window() {}, move_resize_window: (w, x, y, wd, h) => { placed[w.name] = [x, y, wd, h]; } } };
@@ -28,7 +29,7 @@ const app = { FocusMetaWindow: focus, CurrentMonitor: {}, GetNotFocusedWindowsOf
 class Patches(unittest.TestCase):
     def tiled(self, *windows, cls="AutoTileThirds"):
         new, _ = gp.patched(BARE)
-        code = STAGE + new[new.index("// Local patch: auto tile thirds"):new.index(";// CONCATENATED")]
+        code = STAGE + new[new.index("// Local patch: auto tile 1/3"):new.index(";// CONCATENATED")]
         code += "new " + cls + "(app)._onButtonPress(); console.log(JSON.stringify([placed, done]));"
         out = subprocess.run([NODE, "-e", code, json.dumps(windows)], capture_output=True, text=True, timeout=20)
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -65,9 +66,27 @@ class Patches(unittest.TestCase):
     def test_which_window_goes_where(self):
         self.assertEqual(self.tiled(("a", 0)), {})
         self.assertEqual(self.tiled(("me", 0), ("b", 900)), {"b": [0, 27, 640, 1053], "me": [640, 27, 1280, 1053]})
-        three = {"left": [0, 27, 640, 1053], "me": [640, 27, 640, 1053], "right": [1280, 27, 640, 1053]}
-        self.assertEqual(self.tiled(("me", 500), ("right", 900), ("left", 0)), three)
-        self.assertEqual(self.tiled(("me", 500), ("right", 900), ("left", 0), ("old", 10)), three)
+        three = self.tiled(("me", 0, 27), ("low", 1280, 500), ("high", 640, 27))
+        self.assertEqual(three, {"high": [0, 27, 640, 527], "low": [0, 554, 640, 526], "me": [640, 27, 1280, 1053]})
+        again = self.tiled(*((n, *three[n][:2]) for n in ("me", "low", "high")))
+        self.assertEqual(again, three)
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_the_screenshot_tool_never_takes_a_place(self):
+        two = {"b": [0, 27, 640, 1053], "me": [640, 27, 1280, 1053]}
+        self.assertEqual(self.tiled(("me", 0), ("Gnome-screenshot", 900), ("b", 500)), two)
+        self.assertEqual(self.tiled(("Gnome-screenshot", 900), ("me", 0), ("b", 500)), two)
+        self.assertNotIn("Gnome-screenshot", self.tiled(("me", 0), ("Gnome-screenshot", 900), cls="AutoTileColumns"))
+
+    def test_a_change_of_ours_replaces_the_older_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "gTile.js"
+            path.write_text("// Local patch: an older one")
+            Path(str(path) + ".orig").write_text(BARE)
+            self.assertTrue(gp.patch_file(str(path)))
+            self.assertEqual(path.read_text(), gp.patched(BARE)[0])
+            self.assertEqual(Path(str(path) + ".orig").read_text(), BARE)
+            self.assertFalse(gp.patch_file(str(path)))
 
     @unittest.skipUnless(NODE, "needs node")
     def test_three_columns_give_everyone_a_place(self):

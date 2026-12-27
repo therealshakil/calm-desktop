@@ -2,8 +2,8 @@
 
 **Status:** locked — Shakil confirmed on 2026-11-27 ("yes"); amended the same day after the Constitution steward's report ("approved") · **Date:** 2026-11-27 · **Scope:** this laptop
 
-**Changed since:** on 2026-12-27 Shakil asked for auto-tiled thirds, when asked rather than by itself. See "Auto tile thirds".
-Later that day: "a three col auto layout too".
+**Changed since:** on 2026-12-27 Shakil asked for auto-tiled thirds, when asked rather than by itself. See "Auto tile 1/3 and 2/3".
+Later that day: three columns too, and `5` always giving 1/3 and 2/3, however many windows are open.
 
 Put any window into a third, or two thirds, of the screen from the keyboard.
 Cinnamon snaps to halves and quarters on its own, but not to thirds.
@@ -17,20 +17,19 @@ Cinnamon snaps to halves and quarters on its own, but not to thirds.
 | Button | a grid icon on the top bar (`calm-tile@calm-desktop`) does the same as Super+G, through `xdotool` (apt) |
 | Layout | layout 2 is "Thirds": three even columns, one row |
 | Keys in the grid | arrows move, Shift+arrow widens to two thirds, Enter places |
-| Auto tile | `5` (thirds) or `6` (three columns) in the grid, or their buttons, tile the open windows at once |
+| Auto tile | `5` (1/3 and 2/3) or `6` (three columns) in the grid, or their buttons, tile the open windows at once |
 | Gap | 8 px, even between windows and at the screen edges; none when maximised |
 | Motion | gTile's animation off, like the rest of the desktop |
 
-### Auto tile thirds
+### Auto tile 1/3 and 2/3
 
-| Windows | Layout |
-| --- | --- |
-| 1 | left as it is |
-| 2 | a third and two thirds; the window you're in takes the two thirds, on the right |
-| 3 | three thirds, in the left-to-right order they already have |
-| 4 or more | the three most recently used take the thirds; the rest stay where they are |
+The window you're in takes two thirds, on the right.
+All the others share the third on the left, stacked in the top-to-bottom order they already have.
+To change the big one, go to another window and press `5` again.
+A window on its own is left as it is.
 
 It covers the workspace and screen you're on, and leaves minimised windows alone.
+The Screenshot tool never takes a place, in this or in three columns.
 Windows stay put until you ask again.
 
 ### Auto tile three columns
@@ -47,7 +46,8 @@ It sets the Thirds layout and turns gTile on.
 Cinnamon writes gTile's settings back while it runs, so the script edits them with gTile switched off.
 
 gTile has no gap setting and no thirds in its auto-tiling, so `gtile-gap-patch.py` adds them to its code.
-Each goes in whole or not at all, and it does nothing if they're already there.
+Each goes in whole or not at all, and it does nothing if they're already there as written.
+When our own code changes, it starts again from gTile's untouched original.
 After patching, it switches gTile off and on so they take effect without a logout.
 A systemd user watcher (`systemd/gtile-gap-patch.path`) runs it whenever an update replaces gTile, and once at login.
 If an update reshapes gTile past patching, a quiet notification says so once for that version, and tiling carries on without whichever is missing.

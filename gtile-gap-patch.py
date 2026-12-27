@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Re-apply our changes to the gTile Cinnamon extension when they're missing: an even gap around tiles,
-"Auto tile thirds" (Super+G, then 5) and "Auto tile three columns" (Super+G, then 6).
+"Auto tile 1/3 and 2/3" (Super+G, then 5) and "Auto tile three columns" (Super+G, then 6).
 
-Safe to run any time: it does nothing if every gTile.js is already patched.
+Safe to run any time: it does nothing if every gTile.js already has them as written here.
 Run by systemd/gtile-gap-patch.path (on any change to gTile) and .service (at login).
 """
 import glob
@@ -47,10 +47,13 @@ let %(cls)s = class %(cls)s extends ActionButton {
     constructor(app) {
         super('action-%(name)s', "auto_tile_%(name)s-symbolic");
         this._onButtonPress = () => {
-            const focused = this.app.FocusMetaWindow;
+            const monitor = this.app.CurrentMonitor;
+            // The Screenshot tool is only passing through, so it never takes a place.
+            const stays = (w) => w && w.get_wm_class() !== 'Gnome-screenshot';
+            const others = this.app.GetNotFocusedWindowsOfMonitor(monitor).filter(stays);
+            const focused = stays(this.app.FocusMetaWindow) ? this.app.FocusMetaWindow : others.shift();
             if (!focused)
                 return false;
-            const monitor = this.app.CurrentMonitor;
             const [x, y, width, height] = getUsableScreenArea(monitor);
 %(layout)s            this.emit('resize-done');
             return false;
@@ -84,32 +87,27 @@ let %(cls)s = class %(cls)s extends ActionButton {
     ]
 
 
-THIRDS = button("AutoTileThirds", "thirds", "Auto tile thirds", 5, 4,
-                "Two windows: 1/3 and 2/3, the one you're in on the right. Three or more: thirds.", """\
-            // most recently used first, so the ones past three stay behind
-            const others = this.app.GetNotFocusedWindowsOfMonitor(monitor).slice(0, 2);
-            const middle = (w) => w.get_frame_rect().x + w.get_frame_rect().width / 2;
-            let windows = [], edges = [];
-            if (others.length === 1) {
-                windows = [others[0], focused];
-                edges = [0, 1, 3];
-            }
-            else if (others.length === 2) {
-                windows = [focused, ...others].sort((a, b) => middle(a) - middle(b));
-                edges = [0, 1, 2, 3];
-            }
-            const at = (third) => x + Math.round(width * third / 3);
-            windows.forEach((w, i) => {
+THIRDS = button("AutoTileThirds", "thirds", "Auto tile 1/3 and 2/3", 5, 4,
+                "The window you're in takes 2/3 on the right; the others stack in the 1/3 on the left.", """\
+            const rect = (w) => w.get_frame_rect();
+            others.sort((a, b) => rect(a).y - rect(b).y || rect(a).x - rect(b).x);
+            const third = Math.round(width / 3);
+            const down = (row) => y + Math.round(height * row / others.length);
+            others.forEach((w, row) => {
                 this.app.platform.reset_window(w);
-                this.app.platform.move_resize_window(w, at(edges[i]), y, at(edges[i + 1]) - at(edges[i]), height);
+                this.app.platform.move_resize_window(w, x, down(row), third, down(row + 1) - down(row));
             });
+            if (others.length) {
+                this.app.platform.reset_window(focused);
+                this.app.platform.move_resize_window(focused, x + third, y, width - third, height);
+            }
 """)
 
 COLUMNS = button("AutoTileColumns", "columns", "Auto tile three columns", 6, 5,
                  "Always three columns, every window shown. Past three they stack, from the right.", """\
             const rect = (w) => w.get_frame_rect();
             const middle = (w) => rect(w).x + rect(w).width / 2;
-            const windows = [focused, ...this.app.GetNotFocusedWindowsOfMonitor(monitor)]
+            const windows = [focused, ...others]
                 .sort((a, b) => middle(a) - middle(b) || rect(a).y - rect(b).y);
             const at = (third) => x + Math.round(width * third / 3);
             const all = windows.length;
@@ -127,7 +125,7 @@ COLUMNS = button("AutoTileColumns", "columns", "Auto tile three columns", 6, 5,
 PATCHES = [(MARKER, [(ANCHOR, ANCHOR + PATCH)]), THIRDS, COLUMNS]
 
 ICONS = {
-    "thirds": '<rect x="2" y="2" width="6" height="20"/><rect x="10" y="2" width="12" height="20"/>',
+    "thirds": '<rect x="2" y="2" width="6" height="9"/><rect x="2" y="13" width="6" height="9"/><rect x="10" y="2" width="12" height="20"/>',
     "columns": '<rect x="2" y="2" width="5.3" height="20"/><rect x="9.3" y="2" width="5.3" height="20"/>'
                '<rect x="16.7" y="2" width="5.3" height="9"/><rect x="16.7" y="13" width="5.3" height="9"/>',
 }
@@ -162,15 +160,22 @@ def patched(src):
     return src, missed
 
 
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
 def patch_file(path):
-    src = open(path).read()
-    new, missed = patched(src)
+    src = read(path)
+    ours = "Local patch:" in src
+    # Ours already: start again from the original, so a change to our patches gets in.
+    new, missed = patched(read(path + ".orig") if ours and os.path.exists(path + ".orig") else src)
     if missed:
         notify_once(path, "gTile changed shape after an update, so the gap or an auto-tile button couldn't be added this time. "
                           "Tiling still works.")
     if new == src:
         return False
-    if not any(marker in src for marker, _ in PATCHES):
+    if not ours:
         shutil.copyfile(path, path + ".orig")
     with open(path, "w") as f:
         f.write(new)
@@ -180,9 +185,10 @@ def patch_file(path):
 def add_icons():
     for name, shapes in ICONS.items():
         path = f"{EXT}/icons/auto_tile_{name}-symbolic.svg"
-        if os.path.isdir(f"{EXT}/icons") and not os.path.exists(path):
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n{shapes}</svg>\n'
+        if os.path.isdir(f"{EXT}/icons") and not (os.path.exists(path) and read(path) == svg):
             with open(path, "w") as f:
-                f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n{shapes}</svg>\n')
+                f.write(svg)
 
 
 def reload_extension():
