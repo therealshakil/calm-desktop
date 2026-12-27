@@ -57,6 +57,18 @@ class Patches(unittest.TestCase):
         self.assertNotIn("actor.connect('button-press-event'", new)
         self.assertEqual(new.count("this.actor.connect('clicked'"), 2)
 
+    def test_old_copies_are_let_go(self):
+        new, _ = gp.patched(BARE + "// " + gp.UNHOOK)
+        self.assertIn("this.tracker.disconnect(this.focusAppSignal)", new)
+        self.assertNotIn("this.topbar._destroy()", new)
+        self.assertNotIn("// " + gp.UNHOOK, new)
+
+    def test_a_gtile_that_ships_the_leak_fix_is_left_alone(self):
+        shipped = BARE
+        for anchor, new in gp.LEAK[1]:
+            shipped = shipped.replace(anchor, new.replace("Local patch", "Theirs"))
+        self.assertEqual(gp.patched(shipped)[1], False)
+
     def test_a_gtile_with_only_the_older_patches_gets_the_new_one(self):
         every, gp.PATCHES = gp.PATCHES, gp.PATCHES[:2]
         try:

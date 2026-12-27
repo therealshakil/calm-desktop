@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Re-apply our changes to the gTile Cinnamon extension when they're missing: an even gap around tiles,
-"Auto tile 1/3 and 2/3" (Super+G, then 5), "Auto tile three columns" (Super+G, then 6), and buttons
-that let go of the pointer.
+"Auto tile 1/3 and 2/3" (Super+G, then 5), "Auto tile three columns" (Super+G, then 6), buttons
+that let go of the pointer, and a fix for its memory leak.
 
 Safe to run any time: it does nothing if every gTile.js already has them as written here.
 Run by systemd/gtile-gap-patch.path (on any change to gTile) and .service (at login).
@@ -132,8 +132,35 @@ PRESSES = [
 CLICKS = (CLICK_MARKER, [(press, note + press.replace("button-press-event", "clicked")) for press, note in
                          zip(PRESSES, (f"        // {CLICK_MARKER}, so the button lets go of the pointer.\n", ""))])
 
+# gTile starts afresh on every monitor change but never lets the old copy go, so memory and work pile up.
+# The fix is CyberJody's (GPL): https://github.com/linuxmint/cinnamon-spices-extensions/pull/1185
+# Its marker is the fix's own code, so once gTile ships it, this one counts as done.
+LEAK = ("this.focusAppSignal = ", [
+    ("            this.elementsDelegate._destroy();\n            this.topbar._destroy();\n            this.Reset();\n",
+     "            this.Reset();\n            this.elementsDelegate._destroy();\n            this.actor.destroy();\n"),
+    ("                    app_Main.layoutManager.removeChrome(grid.actor);\n                }\n            }\n",
+     "                    app_Main.layoutManager.removeChrome(grid.actor);\n                    grid.destroy();\n"
+     "                }\n            }\n            this.grids = [];\n"),
+    ("""        this.tracker.connect("notify::focus-app", this.OnFocusedWindowChanged);
+        global.screen.connect('monitors-changed', this.ReInitialize);
+""", """        // Local patch: let old copies go, from cinnamon-spices-extensions pull request 1185.
+        this.focusAppSignal = this.tracker.connect("notify::focus-app", this.OnFocusedWindowChanged);
+        this.monitorsChangedSignal = app_Main.layoutManager.connect('monitors-changed', this.ReInitialize);
+"""),
+    ("        this.config.destroy();\n        this.DestroyGrid();\n        this.ResetFocusedWindow();\n",
+     """        this.tracker.disconnect(this.focusAppSignal);
+        app_Main.layoutManager.disconnect(this.monitorsChangedSignal);
+        this.config.destroy();
+        this.DestroyGrid();
+        this.ResetFocusedWindow();
+        this.area.destroy();
+"""),
+])
+# The other half of it, only in gTile's code for newer Cinnamons.
+UNHOOK = "Main.layoutManager.disconnect(monitorChangedSignal);"
+
 # Each: what marks it as done, then where it goes and what goes there. All of one goes in, or none of it.
-PATCHES = [(MARKER, [(ANCHOR, ANCHOR + PATCH)]), THIRDS, COLUMNS, CLICKS]
+PATCHES = [(MARKER, [(ANCHOR, ANCHOR + PATCH)]), THIRDS, COLUMNS, CLICKS, LEAK]
 
 ICONS = {
     "thirds": '<rect x="2" y="2" width="6" height="20"/><rect x="10" y="2" width="12" height="9"/><rect x="10" y="13" width="12" height="9"/>',
@@ -168,7 +195,7 @@ def patched(src):
             continue
         for anchor, new in edits:
             src = src.replace(anchor, new)
-    return src, missed
+    return src.replace("// " + UNHOOK, UNHOOK), missed
 
 
 def read(path):

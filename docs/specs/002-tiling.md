@@ -50,6 +50,8 @@ gTile has no gap setting and no thirds in its auto-tiling, so `gtile-gap-patch.p
 It also fixes a fault in gTile's clicks.
 gTile acted as the mouse went down and hid its grid, so the button never let go of the pointer, and the next click ran that same button again wherever it landed.
 Its auto-tile buttons and grid squares now act once the click is finished.
+And it carries a fix for a memory leak: gTile left an old copy of itself running after every monitor change.
+That fix is [a pull request to gTile](https://github.com/linuxmint/cinnamon-spices-extensions/pull/1185), not merged yet; once gTile ships it, ours steps aside.
 Each goes in whole or not at all, and it does nothing if they're already there as written.
 When our own code changes, it starts again from gTile's untouched original.
 After patching, it switches gTile off and on so they take effect without a logout.
@@ -65,6 +67,6 @@ If an update reshapes gTile past patching, a quiet notification says so once for
 ## Constitution Check
 
 1. **Serves:** I (a key, a glance, done), IX (Cinnamon stays; no new desktop).
-2. **Violates:** none, though it isn't small. Two outside additions, chosen by Shakil: gTile (GPL, from Cinnamon's own Spices site, fetched unpinned with no checksum, as Cinnamon itself does) and xdotool (Ubuntu's archive). Four pieces of our own to keep: `tiling.py`, a ~270-line patcher that edits gTile's code, a systemd path and service pair, and the `calm-tile` applet. The patcher is the largest moving part; it undoes by switching the watcher off.
+2. **Violates:** none, though it isn't small. Two outside additions, chosen by Shakil: gTile (GPL, from Cinnamon's own Spices site, fetched unpinned with no checksum, as Cinnamon itself does) and xdotool (Ubuntu's archive). Four pieces of our own to keep: `tiling.py`, a ~310-line patcher that edits gTile's code, a systemd path and service pair, and the `calm-tile` applet. The patcher is the largest moving part; it undoes by switching the watcher off.
 3. **Subtracts:** dragging and resizing windows by hand.
 4. **Calm:** no motion, gTile's animation off; a failed patch is a quiet note, never an alarm.
