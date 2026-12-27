@@ -11,23 +11,25 @@ spec = importlib.util.spec_from_file_location("gtile_patch", HERE / "gtile-gap-p
 gp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gp)
 NODE = shutil.which("node")
-BARE = "".join(anchor + "\n" for _, edits in gp.PATCHES for anchor, _ in edits)
+BARE = "".join(anchor + "\n" for _, edits in gp.PATCHES[:2] for anchor, _ in edits)
 
 STAGE = """
 const TOOLTIPS = {}, _ = (s) => s, addSignals = null, __decorate = (d, c) => c;
 class ActionButton { emit(name) { done.push(name); } connect() {} }
 const getUsableScreenArea = () => [0, 27, 1920, 1053];
 const done = [], placed = {};
-const win = (name, x) => ({ name, get_frame_rect: () => ({ x, width: 100 }) });
-const [focus, ...rest] = JSON.parse(process.argv[1]).map(([n, x]) => win(n, x));
+const win = (name, x, y = 0) => ({ name, get_frame_rect: () => ({ x, y, width: 100 }) });
+const [focus, ...rest] = JSON.parse(process.argv[1]).map((w) => win(...w));
 const app = { FocusMetaWindow: focus, CurrentMonitor: {}, GetNotFocusedWindowsOfMonitor: () => rest,
               platform: { reset_window() {}, move_resize_window: (w, x, y, wd, h) => { placed[w.name] = [x, y, wd, h]; } } };
 """
 
 
 class Patches(unittest.TestCase):
-    def tiled(self, *windows):
-        code = STAGE + gp.THIRDS_CLASS + "new AutoTileThirds(app)._onButtonPress(); console.log(JSON.stringify([placed, done]));"
+    def tiled(self, *windows, cls="AutoTileThirds"):
+        new, _ = gp.patched(BARE)
+        code = STAGE + new[new.index("// Local patch: auto tile thirds"):new.index(";// CONCATENATED")]
+        code += "new " + cls + "(app)._onButtonPress(); console.log(JSON.stringify([placed, done]));"
         out = subprocess.run([NODE, "-e", code, json.dumps(windows)], capture_output=True, text=True, timeout=20)
         self.assertEqual(out.returncode, 0, out.stderr)
         placed, done = json.loads(out.stdout)
@@ -45,7 +47,19 @@ class Patches(unittest.TestCase):
         new, missed = gp.patched(BARE.replace("'gTile-k-fourth-grid': '4'", "'moved': '4'"))
         self.assertTrue(missed)
         self.assertIn(gp.MARKER, new)
-        self.assertNotIn("Thirds", new)
+        self.assertNotIn("AutoTileThirds", new)
+        self.assertNotIn("AutoTileColumns", new)
+
+    def test_a_gtile_with_only_the_older_patches_gets_the_new_one(self):
+        every, gp.PATCHES = gp.PATCHES, gp.PATCHES[:2]
+        try:
+            older, _ = gp.patched(BARE)
+        finally:
+            gp.PATCHES = every
+        new, missed = gp.patched(older)
+        self.assertFalse(missed)
+        self.assertEqual(new.count("let AutoTileThirds"), 1)
+        self.assertEqual(new.count("let AutoTileColumns"), 1)
 
     @unittest.skipUnless(NODE, "needs node")
     def test_which_window_goes_where(self):
@@ -54,6 +68,19 @@ class Patches(unittest.TestCase):
         three = {"left": [0, 27, 640, 1053], "me": [640, 27, 640, 1053], "right": [1280, 27, 640, 1053]}
         self.assertEqual(self.tiled(("me", 500), ("right", 900), ("left", 0)), three)
         self.assertEqual(self.tiled(("me", 500), ("right", 900), ("left", 0), ("old", 10)), three)
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_three_columns_give_everyone_a_place(self):
+        def columns(*windows):
+            return self.tiled(*windows, cls="AutoTileColumns")
+        self.assertEqual(columns(("me", 900)), {"me": [0, 27, 640, 1053]})
+        self.assertEqual(columns(("me", 900), ("b", 0)), {"b": [0, 27, 640, 1053], "me": [640, 27, 640, 1053]})
+        for many, shape in ((3, [1, 1, 1]), (4, [1, 1, 2]), (5, [1, 2, 2]), (6, [2, 2, 2]), (7, [2, 2, 3])):
+            placed = columns(*((str(n), n * 10) for n in range(many)))
+            self.assertEqual([sum(p[0] == x for p in placed.values()) for x in (0, 640, 1280)], shape)
+            self.assertEqual(sum(p[2] * p[3] for p in placed.values()), 1920 * 1053)
+            again = columns(*((n, p[0], p[1]) for n, p in reversed(list(placed.items()))))
+            self.assertEqual(again, placed)
 
 
 if __name__ == "__main__":
