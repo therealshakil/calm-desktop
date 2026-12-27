@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh calm-ai public outage status and active-server agy usage
+Description=Refresh calm-ai public outage status and, while agy is running, its usage
 
 [Service]
 Type=oneshot

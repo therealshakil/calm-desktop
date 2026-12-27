@@ -2,6 +2,10 @@
 
 **Status:** locked — Shakil locked on 2026-12-19 ("locked") after the Constitution steward's report · **Date:** 2026-12-19 · **Scope:** this laptop
 
+**Changed since:** on 2026-12-27 Shakil approved refreshing usage while any `agy` is running, not only the shared server
+(off by default, so the reading had stood still since 21 December),
+and hook entries in the shape `agy` accepts.
+
 A quiet top-bar icon on Mint Cinnamon showing personal limits,
 service health,
 and active local sessions for Claude Code and Antigravity.
@@ -33,10 +37,10 @@ Follow the split already proven in `calm-desktop` (`calm-mode@calm-desktop` + `c
 | `calm-ai.py` | Collector for `claude` and `agy`; writes atomic `$XDG_RUNTIME_DIR/calm-ai/state.json` | Python 3 stdlib, zero third-party deps |
 | `calm-ai-hook.py` | ~20 ms session-state writer; writes PID-guarded `$XDG_RUNTIME_DIR/calm-ai/sessions/*.json` | Python 3 stdlib, exits `0` silently on malformed `stdin` |
 | `calm-ai-setup.py` | Idempotent installer for host hook blocks and passive `statusline.py` tee | Python 3 stdlib |
-| `systemd/calm-ai-status.{timer,service}` | Slow 7 minute public outage check (plus `agy usage` only if `agy server status` is active) | Symlinked into `~/.config/systemd/user/` |
+| `systemd/calm-ai-status.{timer,service}` | Slow 7 minute public outage check (plus `agy usage` only while `agy` is running) | Symlinked into `~/.config/systemd/user/` |
 | `~/.claude/settings.json` | Claude Code hook entries (`SessionStart`, `UserPromptSubmit`, `Notification`, `PermissionRequest`, `Stop`, `SessionEnd`) pointing to `calm-ai-hook.py` | Existing host config |
 | `~/.claude/statusline.py` | Passive tee writing `rate_limits` to `$XDG_STATE_HOME/calm-ai/claude-limits.json` on active turns | Existing host script |
-| `~/.gemini/config/hooks.json` | `calm-ai` hook entries (`SessionStart`, `UserPromptSubmit`, `Notification`, `PermissionRequest`, `Stop`, `StopFailure`, `Interrupt`, `SessionEnd`) pointing to `calm-ai-hook.py` | Existing host config |
+| `~/.gemini/config/hooks.json` | `calm-ai` hook entries (`PreInvocation`, `Stop`, as flat lists; one wrong entry makes `agy` reject the whole file) pointing to `calm-ai-hook.py` | Existing host config |
 
 ### Three honest cadences
 
@@ -48,14 +52,13 @@ Follow the split already proven in `calm-desktop` (`calm-mode@calm-desktop` + `c
    Polls unauthenticated public status JSON only for detected tools,
    using `ETag` / `If-None-Match` (`status.claude.com`) and `Last-Modified` (`status.cloud.google.com` and Google Workspace `appsstatus`) conditional requests.
    Cold payload total is ~90 KB gzipped and ~0 KB on HTTP 304.
-   Never cold-starts an `agy` language server in the background:
-   measured at **6.38 s** when `agy server status` is inactive (vs 0.33 s to check server status).
-   Calls `agy usage --json` on the timer only when `agy server status` confirms a shared server is already running.
+   Calls `agy usage --json` (4.5 to 6.4 s, in the background) on the timer only while an `agy` process is running,
+   read from `/proc`. With no `agy` open, it stays asleep.
 3. **Scoped `agy` refresh and lazy popover open.**
-   `Stop`-hook quota refresh runs strictly on `agy` hooks (never Claude hooks) and only when `agy server status` is active;
+   `Stop`-hook quota refresh runs strictly on `agy` hooks (never Claude hooks) and only while `agy` is running;
    when asleep, it leaves the cached figure and shows its last-known age.
    Opening the popover renders the cached `state.json` immediately with zero spinner and zero manual Refresh button.
-   If `agy` server is active and cache is over 2 minutes stale (or `agy` has never been fetched yet, single-flight locked),
+   If `agy` is running and cache is over 2 minutes stale (or `agy` has never been fetched yet, single-flight locked),
    `applet.js` spawns one async refresh via `Gio.Subprocess`.
 
 ## Supported tools on this laptop
@@ -66,7 +69,7 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
 | Tool | Detection | Personal limits | Outage status | Active sessions |
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude` present and `~/.claude/` exists | Passive `statusline.py` tee (`rate_limits` 5h and 7d, official since v2.1.80); zero OAuth reads, zero 429s | `status.claude.com/api/v2/summary.json` (929 B gzip, `ETag`) | Claude lifecycle hooks, PID-checked |
-| Antigravity (`agy`) | `agy` present and signed in | Official `agy usage --json` (1,863 B, 6.38 s cold; run only when shared server is active, or once if unseeded) | `status.cloud.google.com/incidents.json` (53 KB gzip, `Last-Modified`, `Vertex Gemini API`) plus `www.google.com/appsstatus/dashboard/incidents.json` (35 KB gzip, `Last-Modified`, consumer/Workspace `Gemini`) | `~/.gemini/config/hooks.json` plus `agy server status` |
+| Antigravity (`agy`) | `agy` present and signed in | Official `agy usage --json` (1,863 B, 4.5 to 6.4 s; run only while `agy` is running, or once if unseeded) | `status.cloud.google.com/incidents.json` (53 KB gzip, `Last-Modified`, `Vertex Gemini API`) plus `www.google.com/appsstatus/dashboard/incidents.json` (35 KB gzip, `Last-Modified`, consumer/Workspace `Gemini`) | `~/.gemini/config/hooks.json`, PID-checked; busy only, since `agy` has no hook for waiting |
 
 ### Honest limits and failure handling
 
@@ -155,13 +158,13 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
    IV (remaining headroom, no guilt or debt framing; malformed hooks absorbed silently),
    VI (monochrome ink on paper, zero colour accents, local errors kept dim, zero badges or motion),
    VIII (supports only `claude` and `agy`; zero speculative registry),
-   IX (stdlib Python + thin GJS with native menu widgets, zero new deps, cold-start gated on `agy server status`),
+   IX (stdlib Python + thin GJS with native menu widgets, zero new deps, `agy usage` only while `agy` is running),
    X (local-only state, no OAuth scraping, no telemetry),
    XI (hand-built Still Vessel mark and clock-face pies, quiet intentional typography, no templated chrome).
 2. **Violates:** none.
    Checked against all eleven Articles and Banned patterns.
 3. **Subtracts:** cuts colour accents, bars, SVG dividers, repeated window labels (headed once), header, footer, steady labels, untouched 100% pools, fresh timestamps, and speculative future-CLI code;
-   declines Qt6/CodexBar, unofficial OAuth polling, and background `agy` cold-starts.
+   declines Qt6/CodexBar, unofficial OAuth polling, and waking `agy` when none is open.
 4. **Calm:** six states specified in both `calm-paper` and `calm-ink` (`Now`, `Steady` with waiting session kept ink, `Outage`, `Post-reset`, `Offline`, `Empty`) plus sad paths for corrupt/missing `state.json` and malformed hook `stdin`;
    zero transitions or animations in `applet.js` and `stylesheet.css` (matching Cinnamon's `enable-animations false`);
    complete undo removes the applet panel entry and `~/.local/share/cinnamon/applets/calm-ai@calm-desktop` symlink,

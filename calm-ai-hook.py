@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """calm-ai-hook: ~20 ms session-state writer for Claude Code and Antigravity hooks.
 
-Absorbs all errors and malformed stdin silently (exits 0 with no stdout, Article IV)
+Absorbs all errors and malformed stdin silently (exits 0, Article IV)
 so it never blocks or interrupts a session.
 """
 import fcntl
@@ -71,7 +71,7 @@ def parse_event(payload):
 def map_state(event, payload):
     if event == "SessionEnd":
         return "remove"
-    if event in ("UserPromptSubmit", "PreToolUse", "PostToolUse"):
+    if event in ("UserPromptSubmit", "PreInvocation", "PreToolUse", "PostToolUse"):
         return "busy"
     if event == "PermissionRequest":
         return "waiting"
@@ -100,6 +100,8 @@ def main():
         if not parsed:
             return 0
         tool, event, sid, proj = parsed
+        if tool == "agy":
+            print("{}", flush=True)  # agy expects a JSON answer; an empty one changes nothing
         state = map_state(event, payload)
         if state is None:
             return 0
@@ -139,10 +141,10 @@ def main():
 
         rebuild_local_state()
 
-        # Refresh agy usage strictly on agy Stop hook, detached, gated on shared server status.
+        # Refresh agy usage strictly on agy Stop hook, detached.
         if tool == "agy" and event == "Stop":
             subprocess.Popen(
-                ["/usr/bin/python3", "-I", str(COLLECTOR), "--agy-if-server"],
+                ["/usr/bin/python3", "-I", str(COLLECTOR), "--agy-if-open"],
                 start_new_session=True,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,

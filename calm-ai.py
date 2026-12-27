@@ -4,9 +4,9 @@
 Python 3 stdlib only. Supports only `claude` and `agy` (Spec 004).
 Writes atomic state to $XDG_RUNTIME_DIR/calm-ai/state.json for the Cinnamon applet.
 
-    python3 -I calm-ai.py --poll           # public status feeds + agy usage if server active
-    python3 -I calm-ai.py --agy-if-server  # refresh agy usage only if shared server is active
-    python3 -I calm-ai.py --on-open        # rebuild state; refresh agy if server active or unseeded
+    python3 -I calm-ai.py --poll           # public status feeds + agy usage if agy is running
+    python3 -I calm-ai.py --agy-if-open    # refresh agy usage only if agy is running
+    python3 -I calm-ai.py --on-open        # rebuild state; refresh agy if running or unseeded
     python3 -I calm-ai.py --force-agy      # force one agy usage --json fetch now
     python3 -I calm-ai.py --rebuild-only   # local files only, zero network, zero subprocess
     python3 -I calm-ai.py --print          # print calm text summary of current state
@@ -224,16 +224,15 @@ def parse_google_incidents(payload, keywords):
     return None
 
 
-def agy_server_active(runner=subprocess.run):
-    agy_bin = find_bin("agy")
-    if not agy_bin:
-        return False
-    try:
-        proc = runner([agy_bin, "server", "status"], capture_output=True, text=True, timeout=6)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    out = (proc.stdout or "").lower()
-    return proc.returncode == 0 and "active" in out and "inactive" not in out
+def agy_open(proc=Path("/proc")):
+    """Whether an agy of ours is running: a terminal session or the shared server, which most sessions don't use."""
+    for comm in proc.glob("[0-9]*/comm"):
+        try:
+            if comm.read_text(encoding="utf-8").strip() == "agy" and comm.stat().st_uid == os.getuid():
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def fetch_agy_usage(runner=subprocess.run):
@@ -605,7 +604,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="calm-ai collector")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--poll", action="store_true")
-    mode.add_argument("--agy-if-server", action="store_true")
+    mode.add_argument("--agy-if-open", action="store_true")
     mode.add_argument("--on-open", action="store_true")
     mode.add_argument("--force-agy", action="store_true")
     mode.add_argument("--rebuild-only", action="store_true")
@@ -626,14 +625,14 @@ def main(argv=None):
             dirty = refresh_agy_locked(cache, now_ts, force=True)
         poll_status_feeds(cache, detected, now_ts)
         dirty = True
-    elif args.agy_if_server:
-        if detected.get("agy") and agy_server_active():
+    elif args.agy_if_open:
+        if detected.get("agy") and agy_open():
             dirty = refresh_agy_locked(cache, now_ts, force=False, ttl=AGY_STOP_TTL_SECONDS)
     elif args.on_open:
         if detected.get("agy"):
             agy_cache = cache.get("agy") if isinstance(cache.get("agy"), dict) else {}
             never_fetched = not agy_cache.get("payload") and not agy_cache.get("last_error_at")
-            if agy_server_active():
+            if agy_open():
                 dirty = refresh_agy_locked(cache, now_ts, force=False, ttl=AGY_OPEN_TTL_SECONDS)
             elif never_fetched:
                 dirty = refresh_agy_locked(cache, now_ts, force=True)
@@ -641,7 +640,7 @@ def main(argv=None):
         # Default: --poll (slow systemd timer)
         poll_status_feeds(cache, detected, now_ts)
         dirty = True
-        if detected.get("agy") and agy_server_active():
+        if detected.get("agy") and agy_open():
             refresh_agy_locked(cache, now_ts, force=False, ttl=AGY_OPEN_TTL_SECONDS)
 
     if dirty:

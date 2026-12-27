@@ -23,6 +23,7 @@ def load_mod(name, filename):
 
 calm_ai = load_mod("calm_ai", "calm-ai.py")
 calm_hook = load_mod("calm_ai_hook", "calm-ai-hook.py")
+calm_setup = load_mod("calm_ai_setup", "calm-ai-setup.py")
 
 
 class FakeResp:
@@ -262,9 +263,9 @@ class CalmAITests(unittest.TestCase):
             self.assertTrue(sess_file.exists())
             self.assertEqual(json.loads(sess_file.read_text())["state"], "busy")
 
-            # agy PermissionRequest -> waiting session written.
+            # agy PreInvocation -> busy session written, answered with empty JSON.
             agy_in = json.dumps({
-                "hookEventName": "PermissionRequest",
+                "hookEventName": "PreInvocation",
                 "conversationId": "c1",
                 "workspacePaths": ["/home/user/proj-b"],
             })
@@ -277,7 +278,8 @@ class CalmAITests(unittest.TestCase):
             )
             self.assertEqual(r2.returncode, 0)
             agy_file = Path(tmp) / "calm-ai" / "sessions" / "agy-c1.json"
-            self.assertEqual(json.loads(agy_file.read_text())["state"], "waiting")
+            self.assertEqual(json.loads(agy_file.read_text())["state"], "busy")
+            self.assertEqual(json.loads(r2.stdout), {})
 
             # SessionEnd removes file cleanly.
             end_in = json.dumps({"hook_event_name": "SessionEnd", "session_id": "s1", "cwd": "/home/user/proj-a"})
@@ -289,6 +291,33 @@ class CalmAITests(unittest.TestCase):
                 env=env,
             )
             self.assertFalse(sess_file.exists())
+
+    def test_any_running_agy_counts_as_open(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for pid, name in (("10", "bash"), ("11", "agy-helper")):
+                (Path(tmp) / pid).mkdir()
+                (Path(tmp) / pid / "comm").write_text(name + "\n")
+            self.assertFalse(calm_ai.agy_open(Path(tmp)))
+            (Path(tmp) / "12").mkdir()
+            (Path(tmp) / "12" / "comm").write_text("agy\n")
+            self.assertTrue(calm_ai.agy_open(Path(tmp)))
+
+    def test_agy_hooks_are_flat_and_leave_others_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".gemini/config/hooks.json"
+            path.parent.mkdir(parents=True)
+            guard = {"PreToolUse": [{"matcher": "run_command", "hooks": [{"command": "guard"}]}]}
+            path.write_text(json.dumps({"guard": guard, "calm-ai": {"SessionStart": [{"matcher": "", "hooks": []}]}}))
+            home, calm_setup.HOME = calm_setup.HOME, Path(tmp)
+            try:
+                calm_setup.wire_agy_hooks()
+            finally:
+                calm_setup.HOME = home
+            data = json.loads(path.read_text())
+            self.assertEqual(data["guard"], guard)
+            self.assertEqual(set(data["calm-ai"]), {"PreInvocation", "Stop"})
+            for entries in data["calm-ai"].values():
+                self.assertEqual([e["command"] for e in entries], [calm_setup.HOOK_CMD])
 
     def test_dead_pid_pruning(self):
         with tempfile.TemporaryDirectory() as tmp:

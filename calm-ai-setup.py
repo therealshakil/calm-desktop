@@ -12,16 +12,8 @@ from pathlib import Path
 HOME = Path.home()
 HOOK_CMD = "/usr/bin/python3 -I /home/shakil/Projects/calm-desktop/calm-ai-hook.py"
 CLAUDE_EVENTS = ("SessionStart", "UserPromptSubmit", "Notification", "PermissionRequest", "Stop", "SessionEnd")
-AGY_EVENTS = (
-    "SessionStart",
-    "UserPromptSubmit",
-    "Notification",
-    "PermissionRequest",
-    "Stop",
-    "StopFailure",
-    "Interrupt",
-    "SessionEnd",
-)
+# agy takes these two as a flat list. One wrong entry makes it reject the whole file, other hooks included.
+AGY_EVENTS = ("PreInvocation", "Stop")
 
 TEE_MARKER = "# calm-ai tee"
 TEE_SNIPPET = """
@@ -124,7 +116,7 @@ def wire_agy_hooks():
         return
     block = data.get("calm-ai")
     desired = {
-        event: [{"matcher": "", "hooks": [{"type": "command", "command": HOOK_CMD, "timeout": 10}]}]
+        event: [{"type": "command", "command": HOOK_CMD, "timeout": 10}]
         for event in AGY_EVENTS
     }
     if block == desired:
