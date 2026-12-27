@@ -4,15 +4,20 @@ Only reads, in memory: nothing is unpacked to disk, no file brings its own scrip
 and every read from inside another file has a limit.
 """
 import base64
+import collections
+import concurrent.futures
 import email
 import email.policy
+import functools
 import html
 import io
 import itertools
+import os
 import posixpath
 import re
 import subprocess
 import tarfile
+import threading
 import time
 import unicodedata
 import zipfile
@@ -24,7 +29,7 @@ from xml.etree import ElementTree
 from gi.repository import GdkPixbuf, GLib, Pango
 
 MEMBER_MAX = 64 * 1024 * 1024   # the most read from any one file inside another
-TILES, LISTED, COUNTED = 24, 300, 20000   # pictures shown, names listed, and names looked at, in one archive
+TILES, LISTED, COUNTED = 24, 300, 20000   # pictures shown, names listed, and names looked at, in one archive or folder
 BOOK_TEXT = 60 * 1000           # how much of a book to lay out: a good long look, not the whole of it
 READY = {"png": b"\x89PNG\r\n", "jpeg": b"\xff\xd8\xff"}
 esc = html.escape
@@ -201,7 +206,7 @@ def book(path):
     return page, b.text()
 
 
-# --- archives ---
+# --- archives and folders ---
 
 PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".svg", ".ico")
 WORDS = (".txt", ".md", ".json", ".csv", ".log", ".xml", ".yaml", ".yml", ".toml", ".ini", ".py", ".js", ".ts",
@@ -210,14 +215,14 @@ WORDS = (".txt", ".md", ".json", ".csv", ".log", ".xml", ".yaml", ".yml", ".toml
 
 def in_order(name):
     """Page 2 before page 10."""
-    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", name.lower())]
+    return [int(x) if x.isdecimal() else x for x in re.split(r"(\d+)", name.lower())]
 
 
 class Tar:
     """A tar, asked for things the way a zip is."""
 
     def __init__(self, path):
-        self.tar = tarfile.open(path)
+        self.tar, self.one = tarfile.open(path), threading.Lock()   # a tar has one reading place, so one reader at a time
         self.found = {}
         for m in self.tar:
             if m.isfile():
@@ -227,7 +232,8 @@ class Tar:
         self.sizes = {n: m.size for n, m in self.found.items()}
 
     def read(self, name):
-        return self.tar.extractfile(self.found[name]).read() if self.sizes[name] <= MEMBER_MAX else None
+        with self.one:
+            return self.tar.extractfile(self.found[name]).read() if self.sizes[name] <= MEMBER_MAX else None
 
 
 class Zip:
@@ -237,6 +243,34 @@ class Zip:
 
     def read(self, name):
         return inside(self.zip, name)
+
+
+class Folder:
+    """A folder, asked for things the way a zip is. Nearest files come first, and hidden ones stay hidden."""
+
+    def __init__(self, path):
+        self.path, self.sizes, self.more = path, {}, False
+        waiting, until = collections.deque([""]), time.monotonic() + 0.3
+        while waiting and not self.more:
+            at = waiting.popleft()
+            try:
+                with os.scandir(os.path.join(path, at)) as found:
+                    near = [e for e in itertools.islice(found, COUNTED) if not e.name.startswith(".")]
+                for e in sorted(near, key=lambda e: in_order(e.name)):
+                    if e.is_dir(follow_symlinks=False):
+                        waiting.append(at + e.name + "/")
+                    elif e.is_file():
+                        self.sizes[at + e.name] = e.stat().st_size
+            except OSError:
+                if not at:  # the folder itself is closed to us; one inside it is only passed over
+                    raise
+            self.more = len(self.sizes) >= COUNTED or bool(waiting) and time.monotonic() > until
+
+    def read(self, name):
+        if self.sizes[name] > MEMBER_MAX:
+            return None
+        with open(os.path.join(self.path, name), "rb") as f:
+            return f.read(MEMBER_MAX)
 
 
 def face(name, read):
@@ -268,7 +302,24 @@ def tile(name, look):
     return '<figure>%s<figcaption>%s</figcaption></figure>' % (look, esc(posixpath.basename(name)))
 
 
-def listing(sizes):
+def tiles(box, names):
+    """A tile for each, in order, four drawn at a time. None, once, means the first screen has waited long enough."""
+    pool, left, going = concurrent.futures.ThreadPoolExecutor(4), iter(names), collections.deque()
+    until = time.monotonic() + 0.1
+    while True:
+        for n in itertools.islice(left, 4 - len(going)):  # only four ahead, so little is wasted if you move on
+            going.append((n, pool.submit(face, n, functools.partial(box.read, n))))
+        if not going:
+            return
+        n, job = going.popleft()
+        if until and not concurrent.futures.wait([job], max(0, until - time.monotonic())).done:
+            until = None
+            yield None
+        if job.result():
+            yield tile(n, job.result())
+
+
+def listing(sizes, many=False):
     """Every file and its size, folder by folder."""
     out, folder = [], None
     names = sorted(sizes, key=lambda n: (posixpath.dirname(n).lower(), in_order(posixpath.basename(n))))
@@ -277,14 +328,17 @@ def listing(sizes):
             folder = posixpath.dirname(name)
             out.append('<tr><th colspan="2">%s</th></tr>' % esc(folder) if folder else "")
         out.append('<tr><td>%s</td><td>%s</td></tr>' % (esc(posixpath.basename(name)), GLib.format_size(sizes[name])))
-    more = len(names) - LISTED
+    more = "many" if many else f"{len(names) - LISTED:,}" if len(names) > LISTED else ""
     return '<table class="files">%s</table>%s' % (
-        "".join(out), '<p class="end">And %s more.</p>' % f"{more:,}" if more > 0 else "")
+        "".join(out), '<p class="end">And %s more.</p>' % more if more else "")
 
 
-def count(sizes):
-    n = len(sizes)
-    return "%s · %s when opened" % ("1 file" if n == 1 else f"{n:,} files", GLib.format_size(sum(sizes.values())))
+def count(box):
+    n, size = len(box.sizes), GLib.format_size(sum(box.sizes.values()))
+    files = "1 file" if n == 1 else f"{n:,} files"
+    if isinstance(box, Folder):
+        return "More than " + files if box.more else "%s · %s" % (files, size)
+    return "%s · %s when opened" % (files, size)
 
 
 def archive(path, box=None):
@@ -295,19 +349,20 @@ def archive(path, box=None):
         box = Tar(path)
     if not box.sizes:
         return None, None
-    names = sorted(box.sizes, key=in_order)
+    names = list(box.sizes) if isinstance(box, Folder) else sorted(box.sizes, key=in_order)
     ends = {n: posixpath.splitext(n.lower())[1] for n in names}
     seen = [n for n in names if ends[n] in PICTURES + (".pdf", ".epub", ".cbz")] or [n for n in names if ends[n] in WORDS]
     seen = [n for n in seen if not n.startswith("__MACOSX/")][:TILES]
-    tiles = ((n, face(n, lambda: box.read(n))) for n in seen)
-    sheet, until = "", time.monotonic() + 0.1
-    for n, look in tiles:  # as many as are ready at once; the rest follow
-        sheet += tile(n, look) if look else ""
-        if time.monotonic() > until:
-            break
+    looks = tiles(box, seen)
+    sheet = "".join(iter(lambda: next(looks, None), None))  # as many as are ready at once; the rest follow
     page = '<main class="box"><header><h1>%s</h1><p class="quiet">%s</p></header>%s</main>' % (
-        esc(posixpath.basename(path)), count(box.sizes), sheet)
-    return page, itertools.chain((tile(n, look) for n, look in tiles if look), (listing(box.sizes) for _ in "1" if len(names) > 1 or not seen))
+        esc(posixpath.basename(path) or path), count(box), sheet)
+    many = isinstance(box, Folder) and box.more
+    return page, itertools.chain(looks, (listing(box.sizes, many) for _ in "1" if len(names) > 1 or not seen))
+
+
+def folder(path):
+    return archive(path, Folder(path))
 
 
 # --- email ---

@@ -2,6 +2,8 @@
 import base64
 import importlib.util
 import io
+import os
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -64,6 +66,76 @@ class Read(unittest.TestCase):
             self.assertLess((page + rest).index("p2.png"), (page + rest).index("p10.png"))
             for part in ("5 files", "<th colspan=\"2\">sub</th>", "<td>a.b</td>", "<td>bad.pdf</td>"):
                 self.assertIn(part, page + rest)
+
+    def test_a_folder_opens_like_an_archive(self):
+        dot = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+        with tempfile.TemporaryDirectory() as d:
+            top = Path(d) / "trip"
+            (top / "a/deep").mkdir(parents=True)
+            for name, raw in (("p10.png", dot), ("p2.png", dot), ("a/p1.png", dot), ("a/deep/x\u00b2.b", b"\0"), (".hid.png", dot)):
+                (top / name).write_bytes(raw)
+            (top / "a/round").symlink_to(top)
+            (top / "gone.png").symlink_to("/nowhere")
+            os.mkfifo(top / "pipe.txt")
+            title, page, more = cp.read(cp.Gio.File.new_for_path(str(top)))
+            whole = page + "".join(more)
+        self.assertEqual(title, "trip")
+        self.assertEqual(whole.count("<img"), 3)
+        self.assertLess(whole.index("p2.png"), whole.index("p10.png"))
+        self.assertLess(whole.index("p10.png"), whole.index("p1.png"))
+        for part in ("4 files", "<th colspan=\"2\">a/deep</th>", "<td>x\u00b2.b</td>"):
+            self.assertIn(part, whole)
+        for part in ("hid", "round", "gone", "pipe"):
+            self.assertNotIn(part, whole)
+
+    def test_a_folder_too_big_to_count_says_so(self):
+        most, cp.formats.COUNTED = cp.formats.COUNTED, 2
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                for n in "abc":
+                    (Path(d) / n).write_bytes(b"x")
+                _, page, more = cp.read(cp.Gio.File.new_for_path(d))
+                self.assertIn("More than 2 files", page)
+                self.assertIn("And many more.", "".join(more))
+        finally:
+            cp.formats.COUNTED = most
+
+    def test_a_slow_picture_does_not_hold_up_the_first_screen(self):
+        face, cp.formats.face = cp.formats.face, lambda n, read: (n == "b.png" and cp.time.sleep(0.6)) or "<img>"
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                for n in range(6):
+                    (Path(d) / ("abcdef"[n] + ".png")).write_bytes(b"x")
+                start = cp.time.monotonic()
+                _, page, more = cp.read(cp.Gio.File.new_for_path(d))
+                self.assertLess(cp.time.monotonic() - start, 0.4)
+                rest = "".join(more)
+        finally:
+            cp.formats.face = face
+        self.assertEqual(page.count("<img>"), 1)
+        self.assertEqual(cp.re.findall(r"<figcaption>(\w)", page + rest), list("abcdef"))
+
+    def test_a_tar_shows_the_right_picture_under_each_name(self):
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w:gz") as tar:
+            for n in range(20):
+                info, raw = tarfile.TarInfo("%d.txt" % n), b"words %d." % n * 9
+                info.size = len(raw)
+                tar.addfile(info, io.BytesIO(raw))
+        page, rest = self.page("a.tar.gz", out.getvalue())
+        self.assertEqual(cp.re.findall(r"words (\d+)\.[^<]*</div><figcaption>(\d+)", page + rest), [(str(n),) * 2 for n in range(20)])
+
+    def test_a_folder_with_nothing_to_show_gets_the_card(self):
+        with tempfile.TemporaryDirectory() as d:
+            here = cp.Gio.File.new_for_path(d)
+            self.assertIn("Nothing in here yet.", cp.read(here)[1])
+            (Path(d) / ".hidden").write_bytes(b"x")
+            page = cp.read(here)[1]
+            self.assertIn("card", page)
+            self.assertNotIn("Nothing in here yet.", page)
+            Path(d).chmod(0)
+            self.assertIn(cp.esc(cp.CANT), cp.read(here)[1])
+            Path(d).chmod(0o700)
 
     def test_an_email_shows_its_words_and_fetches_nothing(self):
         raw = (b"From: A <a@b.c>\nSubject: Tea\nMIME-Version: 1.0\nContent-Type: text/html\n\n"

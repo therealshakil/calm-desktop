@@ -12,6 +12,7 @@ import functools
 import html
 import itertools
 import json
+import os
 import re
 import subprocess
 import sys
@@ -193,6 +194,9 @@ def read(gfile):
     try:
         info = gfile.query_info("standard::*,time::modified", Gio.FileQueryInfoFlags.NONE, None)
         name, mime = info.get_display_name(), info.get_content_type() or ""
+        if info.get_file_type() == Gio.FileType.DIRECTORY and gfile.get_path():
+            page, rest = formats.folder(gfile.get_path())
+            return name, page or card(info, name, "" if os.listdir(gfile.get_path()) else "Nothing in here yet."), rest
         if info.get_file_type() != Gio.FileType.REGULAR:
             return name, card(info, name), None
         if info.get_size() == 0:
@@ -371,7 +375,8 @@ class Preview:
             self.pending = uri
             return
         gfile = Gio.File.new_for_uri(uri)
-        if uri.lower().endswith(ASIDE):  # these take a moment, so they're waited for off to the side
+        folder = gfile.query_file_type(Gio.FileQueryInfoFlags.NONE, None) == Gio.FileType.DIRECTORY
+        if folder or uri.lower().endswith(ASIDE):  # these take a moment, so they're waited for off to the side
             threading.Thread(target=lambda: GLib.idle_add(self.put, turn, gfile, *read(gfile)), daemon=True).start()
         else:
             self.put(turn, gfile, *read(gfile))
