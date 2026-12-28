@@ -55,6 +55,9 @@ gsettings set org.cinnamon.desktop.screensaver date-format '%A %-e %B'
 # 5d. Login screen: slick-greeter can't read /home, so it needs the calm pieces copied out once.
 # Run with sudo, and again after rebuilding the themes: sudo sh /home/shakil/Projects/calm-desktop/login-screen.sh
 
+# 5d2. Boot screen: calm's desk light, still. Needs your password, so it's run by hand, once:
+# pkexec sh /home/shakil/Projects/calm-desktop/boot-screen.sh   (add --mint to go back)
+
 # 5e. Tiling: gTile, with an even-thirds layout and an 8 px gap kept in place across gTile updates.
 # Super+G opens the grid; 2 picks Thirds; 5 tiles open windows into 1/3 and 2/3, 6 into three columns. Spec: docs/specs/002-tiling.md
 python3 -I /home/shakil/Projects/calm-desktop/tiling.py
