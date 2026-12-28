@@ -26,7 +26,7 @@ Mint 23 keeps Cinnamon on X11 as its default, so this rides the next upgrade.
 | Top bar | slim, macOS-like: menu left; tray, status and "Wed 25 Nov  23:45" right; no window list |
 | Dock | Plank Reloaded (official apt repo), centred and floating, calm-ink / calm-paper; no zoom, bounce, glow or badges; steps aside for windows (chosen 2026-11-25) |
 | Notifications | small calm popups: 22em wide, thin border, no accent bar, short shadow |
-| Desktop | Kijani by day, Kijani at night; no icons |
+| Desktop | In the plaster, day and night, from calm-wallpapers (2026-12-28; Kijani before that); no icons |
 | Light and dark | pick calm-paper or calm-ink in Themes; calm-mode.py flips wallpaper, icons, panel and apps to match |
 | Files | Nemo, list view, less chrome |
 | Browser | Firefox, AI blocked, compact two-row chrome (Brave-like), tabs restored on start |

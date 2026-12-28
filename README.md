@@ -12,7 +12,7 @@ Part of the calm suite — it inherits calm's Constitution, identity, and voice 
 
 Two themes, calm-ink and calm-paper, rebuilt from Mint's own Mint-Y.
 Atkinson Hyperlegible across the interface.
-No animations, no badges, small quiet notification popups, nothing on the desktop but the Kijani wallpaper.
+No animations, no badges, small quiet notification popups, nothing on the desktop but the wallpaper: calm's lamp, raised in plaster.
 Nemo with less chrome, space to read any file as a calm page ([spec 005](./docs/specs/005-calm-preview.md)), and Firefox with AI blocked and calm-firefox's declutter.
 A macOS-like layout: a slim top bar and a centred Plank Reloaded dock, both in ink or paper.
 The menu button and the boot screen wear calm's desk light instead of Mint's logo.
@@ -29,6 +29,10 @@ The decision behind it: [`docs/specs/001-calm-desktop.md`](./docs/specs/001-calm
   It's its own repo because it serves any Firefox, on any OS.
   `apply.sh` clones it into `~/Projects/calm-firefox` if missing, pulls it if present, and links it into the profile.
   A Firefox change goes there; the wiring stays here.
+- **[calm-wallpapers](https://github.com/therealshakil/calm-wallpapers)** holds the wallpapers.
+  The current pair is [In the plaster](https://github.com/therealshakil/calm-wallpapers/blob/main/docs/specs/desk-light/002-in-the-plaster.md), day and night.
+  `apply.sh` clones it into `~/Projects/calm-wallpapers` if missing and pulls it if present;
+  `calm-mode.py` names the pair in use, so changing it is two lines there.
 
 ## Use
 
@@ -61,7 +65,7 @@ Ladybird, if installed, is calmed through its own settings; it is skipped while 
 
 Light, mixed, or dark: click the sun-and-moon switch on the top bar.
 Mixed is paper apps under an ink top bar and dock; calm-ink is the default.
-The apps half carries the wallpaper (Kijani by day or at night), icons, and apps' colour scheme;
+The apps half carries the wallpaper (the plaster pair, day or night), icons, and apps' colour scheme;
 the desktop half carries the top bar and the dock.
 The Themes window works too, and each half follows its own setting.
 Or switch from a terminal:

@@ -14,7 +14,13 @@ python3 -I /home/shakil/Projects/calm-desktop/calm-icons.py
 python3 -I /home/shakil/Projects/calm-desktop/build-icons.py
 gsettings set org.cinnamon.desktop.interface icon-theme 'calm-mono-dark'
 gsettings set org.gnome.desktop.interface icon-theme 'calm-mono-dark'
-gsettings set org.cinnamon.desktop.background picture-uri 'file:///home/shakil/Pictures/calm/kijani-3x2.png'
+# The wallpaper lives in calm-wallpapers, its own repo; fetch it if it isn't here, else bring it up to date.
+if [ -d /home/shakil/Projects/calm-wallpapers/.git ]; then
+  git -C /home/shakil/Projects/calm-wallpapers pull --ff-only
+else
+  git clone https://github.com/therealshakil/calm-wallpapers.git /home/shakil/Projects/calm-wallpapers
+fi
+gsettings set org.cinnamon.desktop.background picture-uri 'file:///home/shakil/Projects/calm-wallpapers/wallpapers/dark/lamp-in-plaster-16x9.png'
 gsettings set org.cinnamon.desktop.background picture-options 'zoom'
 
 # 3. Type: Atkinson Hyperlegible (user font, ~/.local/share/fonts/atkinson-hyperlegible).

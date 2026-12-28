@@ -11,7 +11,7 @@ mkdir -p /usr/local/share/fonts/atkinson-hyperlegible
 cp /home/shakil/.local/share/fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf /home/shakil/.local/share/fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Bold.ttf /home/shakil/.local/share/fonts/atkinson-hyperlegible/OFL.txt /usr/local/share/fonts/atkinson-hyperlegible/
 fc-cache -f /usr/local/share/fonts
 mkdir -p /usr/share/backgrounds/calm
-cp /home/shakil/Pictures/calm/kijani-night.jpeg /usr/share/backgrounds/calm/kijani-night.jpeg
+cp /home/shakil/Projects/calm-wallpapers/wallpapers/dark/lamp-in-plaster-16x9.png /usr/share/backgrounds/calm/lamp-in-plaster-16x9.png
 chmod -R a+rX /usr/share/themes/calm-ink /usr/local/share/fonts/atkinson-hyperlegible /usr/share/backgrounds/calm
 
 # The greeter: calm-ink, Atkinson, the night wallpaper; no hostname in the bar.
@@ -20,7 +20,7 @@ cat > /etc/lightdm/slick-greeter.conf <<'EOF'
 theme-name=calm-ink
 icon-theme-name=Mint-Y-Grey
 font-name=Atkinson Hyperlegible 11
-background=/usr/share/backgrounds/calm/kijani-night.jpeg
+background=/usr/share/backgrounds/calm/lamp-in-plaster-16x9.png
 background-color=#0E0C0A
 draw-user-backgrounds=false
 draw-grid=false

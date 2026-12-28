@@ -14,11 +14,11 @@ import sys
 
 from gi.repository import Gio, GLib
 
-PICS = "file:///home/shakil/Pictures/calm/"
+WALLS = "file:///home/shakil/Projects/calm-wallpapers/wallpapers/"  # its own repo; apply.sh fetches it
 INK, PAPER = "calm-ink", "calm-paper"
 APPS = {  # theme → what follows it
-    INK: {"icons": "calm-mono-dark", "scheme": "prefer-dark", "wallpaper": PICS + "kijani-night.jpeg"},
-    PAPER: {"icons": "calm-mono-light", "scheme": "prefer-light", "wallpaper": PICS + "kijani-3x2.png"},
+    INK: {"icons": "calm-mono-dark", "scheme": "prefer-dark", "wallpaper": WALLS + "dark/lamp-in-plaster-16x9.png"},
+    PAPER: {"icons": "calm-mono-light", "scheme": "prefer-light", "wallpaper": WALLS + "light/lamp-in-plaster-16x9.png"},
 }
 MODES = {"dark": (INK, INK), "light": (PAPER, PAPER), "mixed": (PAPER, INK)}  # (apps, desktop)
 
