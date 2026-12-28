@@ -129,3 +129,6 @@ ln -sf /home/shakil/Projects/calm-hackernews/calm-hackernews.css /home/shakil/.m
 ln -sf /home/shakil/Projects/calm-github/calm-github.css /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/calm-github.css
 rm -f /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/userContent.css
 printf '%s\n' "/* Written by calm-desktop's apply.sh. Firefox only follows imports inside this folder, so each sheet is a link here. */" '@import url("calm-firefox-content.css");' '@import url("calm-hackernews.css");' '@import url("calm-github.css");' > /home/shakil/.mozilla/firefox/snmwf616.default-release/chrome/userContent.css
+
+# 8b. Ladybird, if it's here: its own settings, calmed. Close Ladybird first; it's skipped while open.
+python3 -I /home/shakil/Projects/calm-desktop/calm-ladybird.py

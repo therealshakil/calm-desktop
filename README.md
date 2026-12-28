@@ -50,6 +50,7 @@ sh /home/shakil/Projects/calm-desktop/apply.sh
 ```
 
 Then restart Firefox so it reads its calm prefs.
+Ladybird, if installed, is calmed through its own settings; it is skipped while open.
 
 Light, mixed, or dark: click the sun-and-moon switch on the top bar.
 Mixed is paper apps under an ink top bar and dock; calm-ink is the default.
