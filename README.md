@@ -15,6 +15,7 @@ Atkinson Hyperlegible across the interface.
 No animations, no badges, small quiet notification popups, nothing on the desktop but the Kijani wallpaper.
 Nemo with less chrome, space to read any file as a calm page ([spec 005](./docs/specs/005-calm-preview.md)), and Firefox with AI blocked and calm-firefox's declutter.
 A macOS-like layout: a slim top bar and a centred Plank Reloaded dock, both in ink or paper.
+The menu button wears calm's desk light instead of Mint's logo.
 Workspaces One, Two and Three, more when wanted, shown as small screens beside the menu; Super+number goes there and Super+Shift+number sends a window.
 Windows tile into even thirds with gTile (Super+G, then 2, or the grid button on the top bar), with an 8 px gap between them.
 A small Still Vessel icon on the top bar shows Claude Code and Antigravity limits, confirmed outages, and active local sessions ([spec 004](./docs/specs/004-calm-ai.md)).

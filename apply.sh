@@ -69,6 +69,9 @@ python3 -I /home/shakil/Projects/calm-desktop/calm-applet.py calm-tile@calm-desk
 # 5f. Workspaces: One, Two, Three and more when wanted, a switcher by the menu, Super+number to go there.
 python3 -I /home/shakil/Projects/calm-desktop/workspaces.py
 
+# 5f2. Menu button: calm's desk light in place of Mint's ring. To go back: calm-menu.py --mint
+python3 -I /home/shakil/Projects/calm-desktop/calm-menu.py
+
 # 5g. AI status: quiet Still Vessel icon on the top bar showing Claude Code and Antigravity
 # limits, confirmed public outages, and active local sessions. Spec: docs/specs/004-calm-ai.md
 ln -sf /home/shakil/Projects/calm-desktop/systemd/calm-ai-status.service /home/shakil/.config/systemd/user/calm-ai-status.service
