@@ -1,3 +1,5 @@
 # Originals of redrawn app icons: other brands' logos, kept locally by calm-icons.py, never published.
 icons/originals/
 __pycache__/
+# Claude Code's second working copies of this repo.
+.claude/worktrees/
