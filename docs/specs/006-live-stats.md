@@ -34,6 +34,10 @@ Left to right, in panel ink, no colour:
 CPU, memory and network sit at the start of the bar's right side.
 Battery takes the place of Mint's.
 
+On battery the figure is time left.
+While charging, the battery mark carries a small bolt and the figure is time until full.
+Full, or plugged in and holding, it's the mark alone.
+
 Each update is one plain redraw.
 Nothing slides, fades or blinks.
 The network graph scales to its own recent peak, with a floor of 100 KB/s so a quiet line looks quiet.
@@ -42,6 +46,7 @@ The network graph scales to its own recent peak, with a floor of 100 KB/s so a q
 
 Each opens on click, about 300 px wide, in the type and spacing of calm-ai's menu.
 App lists show five rows at most.
+While a menu is open its figures update every 3 seconds, in place; rows don't resize the menu.
 
 - **CPU:** usage now, one short bar per core, temperature, fan speed,
   time slowed by heat since startup, busiest apps.
@@ -49,7 +54,7 @@ App lists show five rows at most.
   `Memory isn't slowing anything down` or `Apps waited on memory 4% of the last minute`.
   Then the apps using most.
 - **Network:** down and up now, totals since startup, busiest apps.
-- **Battery:** charge, watts, time left, charge over the last 12 hours,
+- **Battery:** charge, watts, time left (`Full in 0:50` while charging, `Plugged in, full` when done), charge over the last 12 hours,
   health (`holds 38% of its original charge · 1,492 cycles`), busiest apps by CPU.
   Below a rule, everything Mint's applet does today:
   screen and keyboard brightness, power mode, Bluetooth device batteries, Power Settings.
@@ -62,7 +67,8 @@ App lists show five rows at most.
 | `applet/calm-cpu@calm-desktop/` and `calm-memory`, `calm-network`, `calm-battery` | one thin applet each, so any one can be moved or removed alone |
 | `applet/calm-stats/` | shared drawing, reading and styles, linked into each |
 | `calm-stats.py` | the app lists, Python stdlib; runs only while a menu is open |
-| `apply.sh` | four `calm-applet.py` lines, and the swap of Mint's battery applet for ours |
+| `calm-battery.py` | puts our battery applet where Mint's sits; `--mint` puts Mint's back |
+| `apply.sh` | three `calm-applet.py` lines and one `calm-battery.py` line |
 
 - **Bar readings** come from `/proc/stat`, `/proc/meminfo`, `/proc/pressure/memory` and `/proc/net/dev`,
   read asynchronously.
@@ -127,21 +133,25 @@ A monitor on a slow laptop has to cost nearly nothing.
 calm's stillness and spec 004's `zero ticking` rule don't fit a live graph.
 Shakil chose live graphs over still icons on 2026-12-29.
 On locking, `CLAUDE.md` changes from `Scoped exceptions: none` to:
-`live CPU, memory and network marks on the top bar, redrawn every 3 seconds without animation (spec 006)`.
-It covers those three marks and nothing else.
+`live CPU, memory and network marks on the top bar, and figures in their open menus and the battery's, redrawn every 3 seconds without animation (spec 006)`.
+It covers those and nothing else.
+It knowingly applies with animations turned off, as they are on this laptop:
+that setting stops movement between states, and these marks have none, only a new state.
 
 ## Undo
 
-Right-click any applet, then Remove.
-All of it: remove the three, then run `calm-battery.py --mint`.
+Right-click CPU, memory or network, then Remove.
+For battery, run `calm-battery.py --mint` instead;
+Remove alone would leave the bar with no battery or brightness control.
 
 ## Constitution Check
 
 1. **Serves:** I (a glance answers it), VI (ink only, no red, no alerts),
    VII (reads only, apart from the controls Mint already had),
    IX (no new packages, a stated cost budget), X (nothing stored, nothing sent).
-2. **Violates:** the ban on looping motion, in part: marks that redraw every 3 seconds.
+2. **Violates:** the ban on looping motion, in part: marks and open menus that redraw every 3 seconds.
    Held as the scoped exception above.
 3. **Subtracts:** Mint's battery applet. Leaves out disk, GPU, weather, history, alerts and settings.
-4. **Calm:** no animation at any time, updates stop while locked,
+4. **Calm:** no animation at any time, reduced motion covered by name in the exception, updates stop while locked,
+   charging, full and on-battery states specified,
    and missing readings, a failed helper, low battery and a broken applet each have a quiet state.
