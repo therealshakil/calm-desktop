@@ -1,6 +1,6 @@
 # Spec 006 — Live stats on the top bar
 
-**Status:** draft — waiting for Shakil to lock · **Date:** 2026-12-29 · **Scope:** this laptop
+**Status:** locked — Shakil locked on 2026-12-29, after the Constitution steward's report · **Date:** 2026-12-29 · **Scope:** this laptop
 
 Four small applets in the manner of iStat Menus:
 CPU, memory, network and battery.
@@ -132,7 +132,7 @@ A monitor on a slow laptop has to cost nearly nothing.
 
 calm's stillness and spec 004's `zero ticking` rule don't fit a live graph.
 Shakil chose live graphs over still icons on 2026-12-29.
-On locking, `CLAUDE.md` changes from `Scoped exceptions: none` to:
+`CLAUDE.md` records it as:
 `live CPU, memory and network marks on the top bar, and figures in their open menus and the battery's, redrawn every 3 seconds without animation (spec 006)`.
 It covers those and nothing else.
 It knowingly applies with animations turned off, as they are on this laptop:
