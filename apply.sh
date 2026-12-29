@@ -90,6 +90,10 @@ systemctl --user enable --now calm-ai-status.timer
 python3 -I /home/shakil/Projects/calm-desktop/calm-ai-setup.py
 python3 -I /home/shakil/Projects/calm-desktop/calm-applet.py calm-ai@calm-desktop
 
+# 5h. Live stats: CPU, memory, network and battery in one applet, in the place of Mint's battery applet,
+# whose controls it keeps. To go back: calm-stats-bar.py --mint. Spec: docs/specs/006-live-stats.md
+python3 -I /home/shakil/Projects/calm-desktop/calm-stats-bar.py
+
 # 6. Files: Nemo in list view, with less chrome.
 gsettings set org.nemo.preferences default-folder-viewer 'list-view'
 gsettings set org.nemo.window-state start-with-menu-bar false

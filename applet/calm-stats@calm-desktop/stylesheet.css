@@ -1,0 +1,42 @@
+/* Live stats: calm-ai's type and spacing, monochrome ink, zero transitions. Spec 006. */
+
+.calm-stats-marks {
+    spacing: 11px;
+    padding-right: 6px;
+}
+
+/* Side padding lines up with Mint's own rows below. */
+.calm-stats-sheet {
+    width: 328px;
+    padding: 12px 25px 8px 23px;
+    font-size: 13px;
+    transition-duration: 0ms;
+}
+
+.calm-stats-head {
+    min-height: 30px;
+}
+
+.calm-stats-title {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.calm-stats-note {
+    font-size: 12px;
+    padding: 3px 0 13px;
+}
+
+.calm-stats-cell {
+    font-size: 13px;
+    padding: 1px 0;
+}
+
+.calm-stats-column {
+    font-size: 12px;
+    padding: 2px 0 3px;
+}
+
+.calm-stats-menu .popup-menu-item {
+    font-size: 13px;
+}

@@ -1,8 +1,8 @@
 # Working calm — calm-desktop
 
 calm-desktop opts in to full calm (calm's Constitution, Amendment 7): it takes calm as law and does
-not restate the rules. Scoped exceptions, one: live CPU, memory and network marks on the top bar, and figures in their open
-menus and the battery's, redrawn every 3 seconds without animation (spec 006).
+not restate the rules. Scoped exceptions, one: live CPU, memory and network marks on the top bar, and
+figures in their open menu, redrawn every 3 seconds without animation (spec 006).
 
 ## Governing law lives elsewhere
 

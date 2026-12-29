@@ -1,0 +1,4 @@
+{
+    "labelinfo": { "type": "generic", "default": "nothing" },
+    "showmulti": { "type": "generic", "default": false }
+}
