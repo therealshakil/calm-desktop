@@ -5,6 +5,7 @@
 **Changed since:** on 2026-12-27 Shakil approved refreshing usage while any `agy` is running, not only the shared server
 (off by default, so the reading had stood still since 21 December),
 and hook entries in the shape `agy` accepts.
+On 2026-12-30 Shakil approved a run-out line in the popover (see Visual design).
 
 A quiet top-bar icon on Mint Cinnamon showing personal limits,
 service health,
@@ -113,6 +114,13 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   Beside each pie, the percentage and the refill clock.
   Low reads bold, paused is an empty rim, and a window that refilled since the last reading is a dim full disc marked `full again · next turn`.
   An extra Antigravity pool, when touched, takes its own row.
+  Amended 2026-12-30, Shakil approved: when a window would run out before it refills,
+  one more dim line sits under the refill clock, `out ~14:20`, or `out ~Thu` on another day.
+  Otherwise nothing shows, and the bar mark never changes for it.
+  The 5-hour forecast uses the pace since the window opened;
+  the weekly one uses the last 24 hours, or the average so far until a day of readings is saved.
+  Times round up to ten minutes, and nothing shows in the first tenth of a window.
+  The collector keeps about a day of weekly readings in `$XDG_STATE_HOME/calm-ai/history.json`, on this laptop only.
   Sessions keep the rule below, with a filled dot for waiting and a hollow one for busy.
   The collector adds `window`, `pool`, `rem`, `reset` and `state` to each row; `label`, `val` and `tone` stay for `--print`.
   Native `St.Label` and `St.BoxLayout` actors in Atkinson Hyperlegible,

@@ -36,6 +36,8 @@ BUSY_TTL_SECONDS = 1800
 AGY_OPEN_TTL_SECONDS = 120
 AGY_STOP_TTL_SECONDS = 60
 LOW_THRESHOLD_PCT = 15
+WINDOW_SECONDS = {"5h": 5 * 3600, "week": 7 * 86400}
+WEEK_PACE_SECONDS = 86400
 USER_AGENT = "calm-ai/0.1"
 
 
@@ -144,6 +146,78 @@ def meter(window, rem, resets_at, now_ts, state, pool=None):
         "reset": format_reset(resets_at, now_ts),
         "state": state,
     }
+
+
+def run_out(window, used, resets_at, read_at, now_ts, readings=()):
+    """When this window empties at the current pace, or None if it lasts until the refill.
+
+    5-hour: pace since the window opened. Weekly: pace over the last 24 hours of saved readings,
+    or since the window opened until there are 24 hours to go on.
+    """
+    length = WINDOW_SECONDS.get(window)
+    if not length or resets_at is None or read_at is None or not 0 < used < 100:
+        return None
+    elapsed = read_at - (resets_at - length)
+    if elapsed < length * 0.1:
+        return None  # too early in the window to call it a pace
+    spent = used
+    if window == "week":
+        cutoff = read_at - WEEK_PACE_SECONDS
+        before = [r for r in readings if r[0] <= cutoff and abs(r[2] - resets_at) < 3600]
+        if before:
+            spent, elapsed = used - before[-1][1], WEEK_PACE_SECONDS
+    if spent <= 0:
+        return None
+    out = read_at + (100.0 - used) * elapsed / spent
+    out = -(-out // 600) * 600  # up to the next ten minutes; it's an estimate
+    return out if now_ts < out < resets_at else None
+
+
+def format_out(ts, now_ts):
+    if ts is None:
+        return None
+    clock = format_reset(ts, now_ts)
+    return "out ~" + clock.split()[0]  # another day: the day is enough
+
+
+def weekly_readings(cache, claude_limits):
+    """The current weekly figures as {pool: [read_at, used %, resets_at]}."""
+    found = {}
+    bucket = (claude_limits.get("rate_limits") or {}).get("seven_day") or {}
+    found["claude"] = [claude_limits.get("updated_at"), bucket.get("used_percentage"), bucket.get("resets_at")]
+    agy = cache.get("agy") or {}
+    data = ((agy.get("payload") or {}).get("command") or {}).get("data") or {}
+    for grp in data.get("groups") or []:
+        name = (grp.get("name") or "").lower()
+        key = "agy-3p" if "claude" in name or "gpt" in name else "agy"
+        for b in grp.get("buckets") or []:
+            frac = b.get("remaining_fraction")
+            if (b.get("window") or "").lower() == "weekly" and isinstance(frac, (int, float)):
+                found[key] = [agy.get("updated_at"), 100.0 - float(frac) * 100.0, b.get("reset_time")]
+    out = {}
+    for key, (read_at, used, resets_at) in found.items():
+        read_at, resets_at = parse_timestamp(read_at), parse_timestamp(resets_at)
+        if read_at is not None and resets_at is not None and isinstance(used, (int, float)):
+            out[key] = [read_at, float(used), resets_at]
+    return out
+
+
+def record_readings(history, current):
+    """Add changed readings, and drop those older than the last one before the 24-hour mark."""
+    new = {}
+    for key in set(history) | set(current):
+        old = history.get(key)
+        rows = [r for r in (old if isinstance(old, list) else [])
+                if isinstance(r, list) and len(r) == 3 and all(isinstance(v, (int, float)) for v in r)]
+        cur = current.get(key)
+        if cur:
+            last = rows[-1] if rows else None
+            if last is None or (cur[0] > last[0] and (cur[1] != last[1] or abs(cur[2] - last[2]) >= 3600)):
+                rows.append(cur)
+            older = [i for i, r in enumerate(rows) if r[0] <= cur[0] - WEEK_PACE_SECONDS]
+            rows = rows[older[-1]:] if older else rows
+        new[key] = rows
+    return new
 
 
 def fetch_json_conditional(url, meta, urlopen_fn=urllib.request.urlopen):
@@ -255,7 +329,7 @@ def fetch_agy_usage(runner=subprocess.run):
         return None, "unavailable"
 
 
-def build_claude_provider(claude_limits, outage_text, now_ts):
+def build_claude_provider(claude_limits, outage_text, now_ts, history=None):
     rows = []
     updated_at = parse_timestamp(claude_limits.get("updated_at")) if isinstance(claude_limits, dict) else None
     rate_limits = claude_limits.get("rate_limits") if isinstance(claude_limits, dict) else None
@@ -287,6 +361,8 @@ def build_claude_provider(claude_limits, outage_text, now_ts):
                 tone, state = "normal", "normal"
             row = {"label": label, "val": val, "tone": tone}
             row.update(meter(window, rem, resets_at, now_ts, state))
+            readings = (history or {}).get("claude", ())
+            row["out"] = format_out(run_out(window, float(used), resets_at, updated_at, now_ts, readings), now_ts)
             rows.append(row)
 
     age = format_age(now_ts - updated_at) if updated_at else None
@@ -302,7 +378,7 @@ def build_claude_provider(claude_limits, outage_text, now_ts):
     }
 
 
-def _agy_row(label, bucket, now_ts, window=None, pool=None):
+def _agy_row(label, bucket, now_ts, window=None, pool=None, read_at=None, readings=()):
     frac = bucket.get("remaining_fraction")
     if not isinstance(frac, (int, float)) or isinstance(frac, bool):
         return None
@@ -329,10 +405,12 @@ def _agy_row(label, bucket, now_ts, window=None, pool=None):
         tone, state = "normal", "normal"
     row = {"label": label, "val": val, "tone": tone}
     row.update(meter(window, rem, resets_at, now_ts, state, pool))
+    used = 100.0 - float(frac) * 100.0
+    row["out"] = format_out(run_out(window, used, resets_at, read_at, now_ts, readings), now_ts)
     return row
 
 
-def build_agy_provider(agy_cache, outage_text, now_ts):
+def build_agy_provider(agy_cache, outage_text, now_ts, history=None):
     rows = []
     payload = agy_cache.get("payload") if isinstance(agy_cache, dict) else None
     updated_at = parse_timestamp(agy_cache.get("updated_at")) if isinstance(agy_cache, dict) else None
@@ -363,7 +441,8 @@ def build_agy_provider(agy_cache, outage_text, now_ts):
             base_label = "5-hour" if win == "5h" else ("Weekly" if win == "weekly" else b.get("name") or win)
             label = f"3p · {base_label}" if is_3p else base_label
             window = "5h" if win == "5h" else ("week" if win == "weekly" else None)
-            row = _agy_row(label, b, now_ts, window, "3p" if is_3p else None)
+            readings = (history or {}).get("agy-3p" if is_3p else "agy", ())
+            row = _agy_row(label, b, now_ts, window, "3p" if is_3p else None, updated_at, readings)
             if row:
                 rows.append(row)
 
@@ -436,17 +515,17 @@ def collect_sessions(sessions_dir, now_ts):
     return out
 
 
-def build_state(cache, claude_limits, sessions, detected, now_ts):
+def build_state(cache, claude_limits, sessions, detected, now_ts, history=None):
     providers = []
     status_cache = cache.get("status") if isinstance(cache.get("status"), dict) else {}
 
     if detected.get("claude"):
         outage = status_cache.get("claude_outage")
-        providers.append(build_claude_provider(claude_limits, outage, now_ts))
+        providers.append(build_claude_provider(claude_limits, outage, now_ts, history))
     if detected.get("agy"):
         outage = status_cache.get("gcp_outage") or status_cache.get("gws_outage")
         agy_cache = cache.get("agy") if isinstance(cache.get("agy"), dict) else {}
-        providers.append(build_agy_provider(agy_cache, outage, now_ts))
+        providers.append(build_agy_provider(agy_cache, outage, now_ts, history))
 
     offline_flag = bool(status_cache.get("offline"))
     checked_at = parse_timestamp(status_cache.get("checked_at"))
@@ -511,7 +590,11 @@ def rebuild_state(cache=None, now_ts=None):
             cache = load_json(sdir / "cache.json", {})
         claude_limits = load_json(sdir / "claude-limits.json", {})
         sessions = collect_sessions(rdir / "sessions", now_ts)
-        state = build_state(cache, claude_limits, sessions, detect_tools(), now_ts)
+        saved = load_json(sdir / "history.json", {})
+        history = record_readings(saved, weekly_readings(cache, claude_limits))
+        if history != saved:
+            atomic_write_json(sdir / "history.json", history)
+        state = build_state(cache, claude_limits, sessions, detect_tools(), now_ts, history)
         atomic_write_json(rdir / "state.json", state)
     return state
 
@@ -591,7 +674,8 @@ def format_text(state):
         if p.get("outage"):
             lines.append(f"  {p['outage']}")
         for r in p.get("rows") or []:
-            lines.append(f"  {r['label']:<8} {r['val']}")
+            out = f" · {r['out']}" if r.get("out") else ""
+            lines.append(f"  {r['label']:<8} {r['val']}{out}")
     sessions = state.get("sessions") or []
     if sessions:
         lines.append("---")

@@ -81,6 +81,44 @@ class CalmAITests(unittest.TestCase):
         self.assertIsNone(p2["rows"][0]["rem"])
         self.assertEqual(p2["rows"][0]["reset"], "next turn")
 
+    def test_run_out_only_when_it_beats_the_refill(self):
+        now = 1_766_000_400.0
+        hour, day = 3600, 86400
+        # 5-hour: 80% gone in 2 h leaves 30 min; 40% gone in 4 h lasts.
+        self.assertEqual(calm_ai.run_out("5h", 80.0, now + 3 * hour, now, now), now + 1800)
+        self.assertIsNone(calm_ai.run_out("5h", 40.0, now + hour, now, now))
+        # Too early to call, empty, untouched, no reset time, or already past: say nothing.
+        self.assertIsNone(calm_ai.run_out("5h", 20.0, now + 5 * hour - 600, now, now))
+        self.assertIsNone(calm_ai.run_out("5h", 100.0, now + hour, now, now))
+        self.assertIsNone(calm_ai.run_out("5h", 0.0, now + hour, now, now))
+        self.assertIsNone(calm_ai.run_out("5h", 80.0, None, now, now))
+        self.assertIsNone(calm_ai.run_out("5h", 80.0, now + 3 * hour, now, now + hour))
+        # Weekly: the last 24 hours when saved, the window's average until then.
+        reset = now + 2 * day
+        self.assertIsNone(calm_ai.run_out("week", 60.0, reset, now, now))
+        busy = [[now - 25 * hour, 20.0, reset]]
+        self.assertEqual(calm_ai.run_out("week", 60.0, reset, now, now, busy), now + day)
+        idle = [[now - 25 * hour, 60.0, reset]]
+        self.assertIsNone(calm_ai.run_out("week", 60.0, reset, now, now, idle))
+        last_week = [[now - 25 * hour, 20.0, reset - 7 * day]]
+        self.assertIsNone(calm_ai.run_out("week", 60.0, reset, now, now, last_week))
+
+        limits = {"updated_at": now, "rate_limits": {
+            "five_hour": {"used_percentage": 80.0, "resets_at": now + 3 * hour}}}
+        row = calm_ai.build_claude_provider(limits, None, now)["rows"][0]
+        self.assertTrue(row["out"].startswith("out ~"))
+
+    def test_readings_keep_changes_and_one_from_before_the_day(self):
+        now, day = 1_766_000_000.0, 86400
+        reset = now + day
+        old = {"claude": [[now - 3 * day, 5.0, reset], [now - 2 * day, 10.0, reset], [now - 60, 30.0, reset]]}
+        same = calm_ai.record_readings(old, {"claude": [now, 30.0, reset]})
+        self.assertEqual(same["claude"], old["claude"][1:])
+        more = calm_ai.record_readings(old, {"claude": [now, 31.0, reset]})
+        self.assertEqual(more["claude"][-1], [now, 31.0, reset])
+        self.assertEqual(calm_ai.record_readings({"claude": "junk"}, {}), {"claude": []})
+        self.assertEqual(calm_ai.weekly_readings({}, {}), {})
+
     def test_agy_hides_untouched_3p_and_keeps_local_error_dim(self):
         now = 1_766_000_000.0
         payload = {

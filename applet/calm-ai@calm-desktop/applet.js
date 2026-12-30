@@ -441,6 +441,11 @@ class CalmAI extends Applet.Applet {
             reset.style = "color: " + pal.dimHex + ";";
             text.add_child(reset);
         }
+        if (row.out) {
+            const out = new St.Label({ text: row.out, style_class: "calm-ai-reset" });
+            out.style = "color: " + pal.dimHex + ";";
+            text.add_child(out);
+        }
         cell.add_child(text);
         return cell;
     }
