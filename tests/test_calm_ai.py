@@ -24,6 +24,7 @@ def load_mod(name, filename):
 calm_ai = load_mod("calm_ai", "calm-ai.py")
 calm_hook = load_mod("calm_ai_hook", "calm-ai-hook.py")
 calm_setup = load_mod("calm_ai_setup", "calm-ai-setup.py")
+codex_setup = load_mod("codex_setup", "codex-setup.py")
 
 
 class FakeResp:
@@ -372,6 +373,82 @@ class CalmAITests(unittest.TestCase):
             res = calm_ai.collect_sessions(sdir, 1_766_000_000.0)
             self.assertEqual(res, [])
             self.assertFalse(dead.exists())
+
+    def test_codex_newest_reading_wins(self):
+        def line(stamp, used, minutes=300, limit_id="codex"):
+            return json.dumps({"timestamp": stamp, "type": "event_msg", "payload": {"type": "token_count", "rate_limits": {
+                "limit_id": limit_id,
+                "primary": {"used_percent": used, "window_minutes": minutes, "resets_at": 1798645549},
+                "secondary": None}}})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            logs = Path(tmp)
+            self.assertEqual(calm_ai.read_codex_limits(logs / "missing"), {})
+            (logs / "2026/12").mkdir(parents=True)
+            talk = json.dumps({"type": "message", "payload": {"text": 'about "rate_limits"'}})
+            (logs / "2026/12/a.jsonl").write_text("\n".join([
+                line("2026-12-30T10:00:00Z", 5.0), line("2026-12-30T11:00:00Z", 40.0), talk,
+                line("2026-12-30T12:00:00Z", 99.0, limit_id="other"), '{"timestamp": "2026", "rate_limits"']))
+            (logs / "2026/12/b.jsonl").write_text(line("2026-12-30T10:30:00Z", 20.0) + "\n")
+            got = calm_ai.read_codex_limits(logs)
+            self.assertEqual(got["rate_limits"]["five_hour"]["used_percentage"], 40.0)
+            now = calm_ai.parse_timestamp("2026-12-30T11:05:00Z")
+            p = calm_ai.build_state({}, {}, [], {"codex": True}, now, None, got)["providers"][0]
+            self.assertEqual((p["name"], p["rows"][0]["rem"], p["rows"][0]["window"]), ("Codex", 60, "5h"))
+
+            # A long log is read from its end, and a window we don't know is left out.
+            (logs / "2026/12/c.jsonl").write_text(
+                "x" * calm_ai.CODEX_TAIL_BYTES + "\n" + line("2026-12-30T13:00:00Z", 1.0, 43200) + "\n")
+            self.assertEqual(calm_ai.read_codex_limits(logs)["rate_limits"], {})
+
+    def test_openai_status_shows_only_codex(self):
+        components = [{"name": "Codex on Web", "status": "major_outage"}, {"name": "CLI", "status": "operational"}]
+        self.assertIsNone(calm_ai.parse_openai_status({"components": components}))
+        components[1]["status"] = "degraded_performance"
+        self.assertEqual(calm_ai.parse_openai_status({"components": components}), "Codex CLI is degraded.")
+        incident = {"name": "Slow replies", "status": "investigating", "components": [{"name": "Codex API"}]}
+        self.assertEqual(calm_ai.parse_openai_status({"incidents": [incident]}), "Slow replies")
+
+    def test_codex_hook_is_silent_and_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, XDG_RUNTIME_DIR=tmp, XDG_STATE_HOME=tmp)
+            path = Path(tmp) / "calm-ai/sessions/codex-s1.json"
+            for event, state in (("UserPromptSubmit", "busy"), ("PermissionRequest", "waiting"),
+                                 ("Interrupt", None), ("UserPromptSubmit", "busy"), ("Stop", None)):
+                r = subprocess.run([sys.executable, "-I", str(REPO / "calm-ai-hook.py"), "codex"], text=True,
+                                   input=json.dumps({"hook_event_name": event, "session_id": "s1", "cwd": "/a/proj"}),
+                                   capture_output=True, env=env)
+                self.assertEqual((r.returncode, r.stdout), (0, ""))
+                self.assertEqual(json.loads(path.read_text())["state"] if path.exists() else None, state)
+
+    def test_codex_setup_keeps_what_is_there(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".codex").mkdir()
+            mine = {"matcher": "x", "hooks": [{"type": "command", "command": "mine"}]}
+            (home / ".codex/hooks.json").write_text(json.dumps({"hooks": {"PreToolUse": [mine]}}))
+            (home / ".codex/config.toml").write_text('# note\n[tui]\nanimations = true\n\n[projects."/a"]\ntrust_level = "trusted"\n')
+            for name in ("good", "synced"):
+                (home / ".claude/skills" / name).mkdir(parents=True)
+                (home / ".claude/skills" / name / "SKILL.md").write_text("x")
+            old, codex_setup.HOME = codex_setup.HOME, home
+            try:
+                codex_setup.main()
+                files = [home / ".codex/hooks.json", home / ".codex/config.toml"]
+                first = [f.read_text() for f in files]
+                codex_setup.main()
+                self.assertEqual([f.read_text() for f in files], first)
+            finally:
+                codex_setup.HOME = old
+            hooks = json.loads(first[0])["hooks"]
+            self.assertEqual(hooks["PreToolUse"][0], mine)
+            self.assertEqual(len(hooks["PreToolUse"]), 3)
+            conf = codex_setup.tomllib.loads(first[1])
+            self.assertTrue(conf["tui"]["animations"])
+            self.assertEqual(conf["project_doc_fallback_filenames"], ["CLAUDE.md"])
+            self.assertEqual(conf["projects"], {"/a": {"trust_level": "trusted"}})
+            self.assertIn("# note", first[1])
+            self.assertEqual([p.name for p in (home / ".agents/skills").iterdir()], ["good"])
 
 
 if __name__ == "__main__":

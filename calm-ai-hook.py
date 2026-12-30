@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""calm-ai-hook: ~20 ms session-state writer for Claude Code and Antigravity hooks.
+"""calm-ai-hook: ~20 ms session-state writer for Claude Code, Antigravity and Codex hooks.
+
+Codex sends the same field names as Claude Code, so its hook command ends in `codex`.
 
 Absorbs all errors and malformed stdin silently (exits 0, Article IV)
 so it never blocks or interrupts a session.
@@ -18,7 +20,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 COLLECTOR = REPO / "calm-ai.py"
 SAFE_RE = re.compile(r"[^A-Za-z0-9_.-]+")
-AGENT_NAMES = ("claude", "agy", "language_server", "node")
+AGENT_NAMES = ("claude", "agy", "codex", "language_server", "node")
 
 
 def runtime_dir():
@@ -45,7 +47,7 @@ def resolve_agent_pid():
     return os.getppid()
 
 
-def parse_event(payload):
+def parse_event(payload, host="claude"):
     if not isinstance(payload, dict):
         return None
     if "hookEventName" in payload or "conversationId" in payload:
@@ -55,7 +57,7 @@ def parse_event(payload):
         ws = payload.get("workspacePaths") or []
         cwd = str(ws[0]) if (isinstance(ws, list) and ws) else str(payload.get("cwd") or "")
     elif "hook_event_name" in payload or "session_id" in payload:
-        tool = "claude"
+        tool = host
         event = str(payload.get("hook_event_name") or "")
         sid = str(payload.get("session_id") or "default")
         cwd = str(payload.get("cwd") or "")
@@ -96,7 +98,7 @@ def main():
         if not raw.strip():
             return 0
         payload = json.loads(raw)
-        parsed = parse_event(payload)
+        parsed = parse_event(payload, "codex" if sys.argv[1:] == ["codex"] else "claude")
         if not parsed:
             return 0
         tool, event, sid, proj = parsed
@@ -151,7 +153,7 @@ def main():
                 stderr=subprocess.DEVNULL,
             )
     except Exception:
-        # Never block or interrupt Claude Code or agy (Article IV).
+        # Never block or interrupt Claude Code, agy or Codex (Article IV).
         return 0
     return 0
 

@@ -18,7 +18,7 @@ A macOS-like layout: a slim top bar and a centred Plank Reloaded dock, both in i
 The menu button and the boot screen wear calm's desk light instead of Mint's logo.
 Workspaces One, Two and Three, more when wanted, shown as small screens beside the menu; Super+number goes there and Super+Shift+number sends a window.
 Windows tile into even thirds with gTile (Super+G, then 2, or the grid button on the top bar), with an 8 px gap between them.
-A small Still Vessel icon on the top bar shows Claude Code and Antigravity limits, confirmed outages, and active local sessions ([spec 004](./docs/specs/004-calm-ai.md)).
+A small Still Vessel icon on the top bar shows Claude Code, Antigravity and Codex limits, confirmed outages, and active local sessions ([spec 004](./docs/specs/004-calm-ai.md)).
 CPU, memory, network and battery show live beside the clock, in the manner of iStat Menus, with one menu for the detail ([spec 006](./docs/specs/006-live-stats.md)).
 
 The decision behind it: [`docs/specs/001-calm-desktop.md`](./docs/specs/001-calm-desktop.md).

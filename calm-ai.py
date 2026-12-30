@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""calm-ai: collector for Claude Code and Antigravity limits, outages, and local sessions.
+"""calm-ai: collector for Claude Code, Antigravity and Codex limits, outages, and local sessions.
 
-Python 3 stdlib only. Supports only `claude` and `agy` (Spec 004).
+Python 3 stdlib only. Supports only `claude`, `agy` and `codex` (Spec 004).
 Writes atomic state to $XDG_RUNTIME_DIR/calm-ai/state.json for the Cinnamon applet.
 
     python3 -I calm-ai.py --poll           # public status feeds + agy usage if agy is running
@@ -27,6 +27,7 @@ import urllib.request
 from pathlib import Path
 
 CLAUDE_STATUS_URL = "https://status.claude.com/api/v2/summary.json"
+OPENAI_STATUS_URL = "https://status.openai.com/api/v2/summary.json"
 GCP_STATUS_URL = "https://status.cloud.google.com/incidents.json"
 GWS_STATUS_URL = "https://www.google.com/appsstatus/dashboard/incidents.json"
 
@@ -38,6 +39,9 @@ AGY_STOP_TTL_SECONDS = 60
 LOW_THRESHOLD_PCT = 15
 WINDOW_SECONDS = {"5h": 5 * 3600, "week": 7 * 86400}
 WEEK_PACE_SECONDS = 86400
+CODEX_LOGS = 8
+CODEX_TAIL_BYTES = 512 * 1024
+CODEX_WINDOWS = {300: "five_hour", 10080: "seven_day"}
 USER_AGENT = "calm-ai/0.1"
 
 
@@ -66,6 +70,8 @@ def detect_tools():
     return {
         "claude": bool(find_bin("claude")) and (home / ".claude").is_dir(),
         "agy": bool(find_bin("agy")) and (home / ".gemini" / "antigravity-cli").is_dir(),
+        # Codex lives under nvm, outside the timer's PATH, so its sign-in file stands for it. Never opened.
+        "codex": (home / ".codex" / "auth.json").is_file(),
     }
 
 
@@ -180,11 +186,58 @@ def format_out(ts, now_ts):
     return "out ~" + clock.split()[0]  # another day: the day is enough
 
 
-def weekly_readings(cache, claude_limits):
+def read_codex_reading(path):
+    """The last limits Codex wrote in one session log, or None. Only the limit fields are kept."""
+    try:
+        with open(path, "rb") as fh:
+            start = max(0, os.fstat(fh.fileno()).st_size - CODEX_TAIL_BYTES)
+            fh.seek(start)
+            lines = fh.read().split(b"\n")
+    except OSError:
+        return None
+    for line in reversed(lines[1:] if start else lines):
+        if b'"rate_limits"' not in line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        payload = rec.get("payload") if isinstance(rec, dict) else None
+        if not isinstance(payload, dict) or payload.get("type") != "token_count":
+            continue
+        limits = payload.get("rate_limits")
+        read_at = parse_timestamp(rec.get("timestamp"))
+        if not isinstance(limits, dict) or limits.get("limit_id") != "codex" or read_at is None:
+            continue
+        found = {}
+        for slot in ("primary", "secondary"):
+            bucket = limits.get(slot)
+            key = CODEX_WINDOWS.get(bucket.get("window_minutes")) if isinstance(bucket, dict) else None
+            if key:
+                found[key] = {"used_percentage": bucket.get("used_percent"), "resets_at": bucket.get("resets_at")}
+        return {"updated_at": read_at, "rate_limits": found}
+    return None
+
+
+def read_codex_limits(sessions_dir=None):
+    """The newest limits in Codex's own session logs, in the shape Claude's limits have."""
+    sessions_dir = sessions_dir or Path.home() / ".codex" / "sessions"
+    logs = []
+    for path in sessions_dir.rglob("*.jsonl"):
+        try:
+            logs.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    readings = [read_codex_reading(p) for _, p in sorted(logs, reverse=True)[:CODEX_LOGS]]
+    return max((r for r in readings if r), key=lambda r: r["updated_at"], default={})
+
+
+def weekly_readings(cache, claude_limits, codex_limits=None):
     """The current weekly figures as {pool: [read_at, used %, resets_at]}."""
     found = {}
-    bucket = (claude_limits.get("rate_limits") or {}).get("seven_day") or {}
-    found["claude"] = [claude_limits.get("updated_at"), bucket.get("used_percentage"), bucket.get("resets_at")]
+    for key, limits in (("claude", claude_limits), ("codex", codex_limits or {})):
+        bucket = (limits.get("rate_limits") or {}).get("seven_day") or {}
+        found[key] = [limits.get("updated_at"), bucket.get("used_percentage"), bucket.get("resets_at")]
     agy = cache.get("agy") or {}
     data = ((agy.get("payload") or {}).get("command") or {}).get("data") or {}
     for grp in data.get("groups") or []:
@@ -256,6 +309,19 @@ def _is_claude_component(name):
 
 
 def parse_claude_status(payload):
+    return parse_status_page(payload, _is_claude_component, "Service disruption on Claude Code.")
+
+
+# Only what the Codex command line runs on, with the names people know them by.
+CODEX_COMPONENTS = {"codex api": "Codex API", "cli": "Codex CLI"}
+
+
+def parse_openai_status(payload):
+    return parse_status_page(payload, lambda name: (name or "").strip().lower() in CODEX_COMPONENTS,
+                             "Service disruption on Codex.", CODEX_COMPONENTS)
+
+
+def parse_status_page(payload, is_ours, fallback, names=None):
     if not isinstance(payload, dict):
         return None
     incidents = payload.get("incidents") or []
@@ -266,13 +332,14 @@ def parse_claude_status(payload):
         if status in ("resolved", "postmortem"):
             continue
         comps = [c.get("name", "") for c in (inc.get("components") or []) if isinstance(c, dict)]
-        if any(_is_claude_component(c) for c in comps):
-            return (inc.get("name") or "").strip() or "Service disruption on Claude Code."
+        if any(is_ours(c) for c in comps):
+            return (inc.get("name") or "").strip() or fallback
     for comp in payload.get("components") or []:
-        if not isinstance(comp, dict) or not _is_claude_component(comp.get("name")):
+        if not isinstance(comp, dict) or not is_ours(comp.get("name")):
             continue
         if (comp.get("status") or "operational").lower() != "operational":
-            return f"{comp.get('name', '').strip()} is degraded."
+            name = comp["name"].strip()
+            return f"{(names or {}).get(name.lower(), name)} is degraded."
     return None
 
 
@@ -329,7 +396,8 @@ def fetch_agy_usage(runner=subprocess.run):
         return None, "unavailable"
 
 
-def build_claude_provider(claude_limits, outage_text, now_ts, history=None):
+def build_claude_provider(claude_limits, outage_text, now_ts, history=None, pid="claude", name="Claude"):
+    """Claude's row, and Codex's, whose limits arrive in the same shape."""
     rows = []
     updated_at = parse_timestamp(claude_limits.get("updated_at")) if isinstance(claude_limits, dict) else None
     rate_limits = claude_limits.get("rate_limits") if isinstance(claude_limits, dict) else None
@@ -361,15 +429,15 @@ def build_claude_provider(claude_limits, outage_text, now_ts, history=None):
                 tone, state = "normal", "normal"
             row = {"label": label, "val": val, "tone": tone}
             row.update(meter(window, rem, resets_at, now_ts, state))
-            readings = (history or {}).get("claude", ())
+            readings = (history or {}).get(pid, ())
             row["out"] = format_out(run_out(window, float(used), resets_at, updated_at, now_ts, readings), now_ts)
             rows.append(row)
 
     age = format_age(now_ts - updated_at) if updated_at else None
     meta = "outage" if outage_text else age
     return {
-        "id": "claude",
-        "name": "Claude",
+        "id": pid,
+        "name": name,
         "meta": meta,
         "meta_strong": bool(outage_text),
         "outage": outage_text,
@@ -515,7 +583,7 @@ def collect_sessions(sessions_dir, now_ts):
     return out
 
 
-def build_state(cache, claude_limits, sessions, detected, now_ts, history=None):
+def build_state(cache, claude_limits, sessions, detected, now_ts, history=None, codex_limits=None):
     providers = []
     status_cache = cache.get("status") if isinstance(cache.get("status"), dict) else {}
 
@@ -526,6 +594,10 @@ def build_state(cache, claude_limits, sessions, detected, now_ts, history=None):
         outage = status_cache.get("gcp_outage") or status_cache.get("gws_outage")
         agy_cache = cache.get("agy") if isinstance(cache.get("agy"), dict) else {}
         providers.append(build_agy_provider(agy_cache, outage, now_ts, history))
+
+    if detected.get("codex"):
+        outage = status_cache.get("openai_outage")
+        providers.append(build_claude_provider(codex_limits or {}, outage, now_ts, history, "codex", "Codex"))
 
     offline_flag = bool(status_cache.get("offline"))
     checked_at = parse_timestamp(status_cache.get("checked_at"))
@@ -555,7 +627,7 @@ def build_state(cache, claude_limits, sessions, detected, now_ts, history=None):
     if not providers:
         empty = {
             "title": "No AI tools signed in yet.",
-            "body": "Claude Code and Antigravity appear here once signed in.",
+            "body": "Claude Code, Antigravity and Codex appear here once signed in.",
         }
 
     return {
@@ -589,12 +661,14 @@ def rebuild_state(cache=None, now_ts=None):
         if cache is None:
             cache = load_json(sdir / "cache.json", {})
         claude_limits = load_json(sdir / "claude-limits.json", {})
+        detected = detect_tools()
+        codex_limits = read_codex_limits() if detected["codex"] else {}
         sessions = collect_sessions(rdir / "sessions", now_ts)
         saved = load_json(sdir / "history.json", {})
-        history = record_readings(saved, weekly_readings(cache, claude_limits))
+        history = record_readings(saved, weekly_readings(cache, claude_limits, codex_limits))
         if history != saved:
             atomic_write_json(sdir / "history.json", history)
-        state = build_state(cache, claude_limits, sessions, detect_tools(), now_ts, history)
+        state = build_state(cache, claude_limits, sessions, detected, now_ts, history, codex_limits)
         atomic_write_json(rdir / "state.json", state)
     return state
 
@@ -605,14 +679,17 @@ def poll_status_feeds(cache, detected, now_ts, urlopen_fn=urllib.request.urlopen
     errors = 0
     attempts = 0
 
-    if detected.get("claude"):
+    for tool, key, url, parse in (
+        ("claude", "claude", CLAUDE_STATUS_URL, parse_claude_status),
+        ("codex", "openai", OPENAI_STATUS_URL, parse_openai_status),
+    ):
+        if not detected.get(tool):
+            continue
         attempts += 1
-        res, payload, new_meta = fetch_json_conditional(
-            CLAUDE_STATUS_URL, meta.get("claude") or {}, urlopen_fn=urlopen_fn
-        )
-        meta["claude"] = new_meta
+        res, payload, new_meta = fetch_json_conditional(url, meta.get(key) or {}, urlopen_fn=urlopen_fn)
+        meta[key] = new_meta
         if res == "ok":
-            status["claude_outage"] = parse_claude_status(payload)
+            status[f"{key}_outage"] = parse(payload)
         elif res == "error":
             errors += 1
 

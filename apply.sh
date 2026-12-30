@@ -81,13 +81,16 @@ python3 -I /home/shakil/Projects/calm-desktop/workspaces.py
 # 5f2. Menu button: calm's desk light in place of Mint's ring. To go back: calm-menu.py --mint
 python3 -I /home/shakil/Projects/calm-desktop/calm-menu.py
 
-# 5g. AI status: quiet Still Vessel icon on the top bar showing Claude Code and Antigravity
-# limits, confirmed public outages, and active local sessions. Spec: docs/specs/004-calm-ai.md
+# 5g. AI status: quiet Still Vessel icon on the top bar showing Claude Code, Antigravity
+# and Codex limits, confirmed public outages, and active local sessions. Spec: docs/specs/004-calm-ai.md
 ln -sf /home/shakil/Projects/calm-desktop/systemd/calm-ai-status.service /home/shakil/.config/systemd/user/calm-ai-status.service
 ln -sf /home/shakil/Projects/calm-desktop/systemd/calm-ai-status.timer /home/shakil/.config/systemd/user/calm-ai-status.timer
 systemctl --user daemon-reload
 systemctl --user enable --now calm-ai-status.timer
 python3 -I /home/shakil/Projects/calm-desktop/calm-ai-setup.py
+
+# 5g2. Codex: its hooks (AI status and the two guards), the skills, and a quiet terminal.
+python3 -I /home/shakil/Projects/calm-desktop/codex-setup.py
 python3 -I /home/shakil/Projects/calm-desktop/calm-applet.py calm-ai@calm-desktop
 
 # 5h. Live stats: CPU, memory, network and battery in one applet, in the place of Mint's battery applet,

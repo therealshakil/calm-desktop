@@ -5,11 +5,13 @@
 **Changed since:** on 2026-12-27 Shakil approved refreshing usage while any `agy` is running, not only the shared server
 (off by default, so the reading had stood still since 21 December),
 and hook entries in the shape `agy` accepts.
-On 2026-12-30 Shakil approved a run-out line in the popover (see Visual design).
+On 2026-12-30 Shakil approved a run-out line in the popover (see Visual design),
+and Codex as the third tool, now that it's in daily use here.
+Where this spec says "two" or names only `claude` and `agy`, read Codex in as well.
 
 A quiet top-bar icon on Mint Cinnamon showing personal limits,
 service health,
-and active local sessions for Claude Code and Antigravity.
+and active local sessions for Claude Code, Antigravity and Codex.
 Monochrome ink on paper,
 zero colour accents,
 and nothing that nags.
@@ -41,6 +43,8 @@ Follow the split already proven in `calm-desktop` (`calm-mode@calm-desktop` + `c
 | `systemd/calm-ai-status.{timer,service}` | Slow 7 minute public outage check (plus `agy usage` only while `agy` is running) | Symlinked into `~/.config/systemd/user/` |
 | `~/.claude/settings.json` | Claude Code hook entries (`SessionStart`, `UserPromptSubmit`, `Notification`, `PermissionRequest`, `Stop`, `SessionEnd`) pointing to `calm-ai-hook.py` | Existing host config |
 | `~/.claude/statusline.py` | Passive tee writing `rate_limits` to `$XDG_STATE_HOME/calm-ai/claude-limits.json` on active turns | Existing host script |
+| `codex-setup.py` | Wires Codex: these hooks, the two guards, the skills and a quiet terminal | Python 3 stdlib |
+| `~/.codex/hooks.json` | Codex hook entries (`SessionStart`, `UserPromptSubmit`, `PermissionRequest`, `Stop`, `Interrupt`, `SessionEnd`) ending in `codex`, since Codex sends Claude Code's field names; each waits for trust in `/hooks` | Existing host config |
 | `~/.gemini/config/hooks.json` | `calm-ai` hook entries (`PreInvocation`, `Stop`, as flat lists; one wrong entry makes `agy` reject the whole file) pointing to `calm-ai-hook.py` | Existing host config |
 
 ### Three honest cadences
@@ -71,6 +75,7 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
 | --- | --- | --- | --- | --- |
 | Claude Code | `claude` present and `~/.claude/` exists | Passive `statusline.py` tee (`rate_limits` 5h and 7d, official since v2.1.80); zero OAuth reads, zero 429s | `status.claude.com/api/v2/summary.json` (929 B gzip, `ETag`) | Claude lifecycle hooks, PID-checked |
 | Antigravity (`agy`) | `agy` present and signed in | Official `agy usage --json` (1,863 B, 4.5 to 6.4 s; run only while `agy` is running, or once if unseeded) | `status.cloud.google.com/incidents.json` (53 KB gzip, `Last-Modified`, `Vertex Gemini API`) plus `www.google.com/appsstatus/dashboard/incidents.json` (35 KB gzip, `Last-Modified`, consumer/Workspace `Gemini`) | `~/.gemini/config/hooks.json`, PID-checked; busy only, since `agy` has no hook for waiting |
+| Codex | `~/.codex/auth.json` exists (never opened; `codex` lives under nvm, outside the timer's `PATH`) | The newest `rate_limits` in its own session logs, `~/.codex/sessions/`; no network, no token, and no conversation text kept | `status.openai.com/api/v2/summary.json` (`Codex API` and `CLI` only; no `ETag`, so a small full fetch) | `~/.codex/hooks.json`, PID-checked |
 
 ### Honest limits and failure handling
 
@@ -84,10 +89,16 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
   the row prints `reset · next turn` in dim ink rather than faking `100%`.
   Antigravity's cached reading follows the same rule once its window's reset time passes.
   Age appears beside the tool name only when stale (`6h ago`, threshold > 30 minutes).
+- **Codex between turns.**
+  Its logs change only when it works on this laptop,
+  so use elsewhere shows after the next local turn, and the age line says how old the figure is.
+  Only the 5-hour and weekly windows are shown; any other length is left out.
+  Some sessions run through a shared background process,
+  so a terminal killed while waiting for approval can stay listed until Codex ends the session, about 30 minutes.
 - **Local failures vs confirmed outages.**
   A failed `agy usage --json` call (timeout, expired sign-in, or CLI error) shows dim ink (`unavailable` in the popover, last-known or `Offline` on the bar),
   never the `Outage` mark.
-  Only confirmed incidents from `status.claude.com`, `status.cloud.google.com`, or Google Workspace `appsstatus` trigger the `Outage` mark.
+  Only confirmed incidents from `status.claude.com`, `status.openai.com`, `status.cloud.google.com`, or Google Workspace `appsstatus` trigger the `Outage` mark.
 - **Unreadable state and malformed hooks (sad paths).**
   If `state.json` is missing or corrupt JSON,
   `applet.js` catches the error quietly and renders the empty/offline popover state without throwing in Cinnamon.
@@ -165,7 +176,7 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
    II (defends rest: waiting sessions keep the bar steady),
    IV (remaining headroom, no guilt or debt framing; malformed hooks absorbed silently),
    VI (monochrome ink on paper, zero colour accents, local errors kept dim, zero badges or motion),
-   VIII (supports only `claude` and `agy`; zero speculative registry),
+   VIII (supports only `claude`, `agy` and `codex`; zero speculative registry),
    IX (stdlib Python + thin GJS with native menu widgets, zero new deps, `agy usage` only while `agy` is running),
    X (local-only state, no OAuth scraping, no telemetry),
    XI (hand-built Still Vessel mark and clock-face pies, quiet intentional typography, no templated chrome).
@@ -177,6 +188,6 @@ No speculative registry or unused future-CLI code (Article VIII, Amendment 8).
    zero transitions or animations in `applet.js` and `stylesheet.css` (matching Cinnamon's `enable-animations false`);
    complete undo removes the applet panel entry and `~/.local/share/cinnamon/applets/calm-ai@calm-desktop` symlink,
    disables and removes the two `~/.config/systemd/user/calm-ai-status.*` symlinks,
-   removes the `calm-ai` hook blocks in `~/.claude/settings.json` and `~/.gemini/config/hooks.json`,
+   removes the `calm-ai` hook blocks in `~/.claude/settings.json`, `~/.gemini/config/hooks.json` and `~/.codex/hooks.json`,
    reverts the tee lines in `~/.claude/statusline.py`,
    and deletes `$XDG_RUNTIME_DIR/calm-ai` and `$XDG_STATE_HOME/calm-ai`.

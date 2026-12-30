@@ -37,7 +37,7 @@ const EMPTY_FALLBACK = {
     sessions: [],
     empty: {
         title: "No AI status yet.",
-        body: "Claude Code and Antigravity appear here once signed in.",
+        body: "Claude Code, Antigravity and Codex appear here once signed in.",
     },
 };
 
