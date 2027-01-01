@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""calm-ai: collector for Claude Code, Antigravity and Codex limits, outages, and local sessions.
+"""calm-ai: collector for Claude Code, Antigravity and Codex limits, outages and local sessions, and Grok usage.
 
-Python 3 stdlib only. Supports only `claude`, `agy` and `codex` (Spec 004).
+Python 3 stdlib only. Supports `claude`, `agy`, `codex` and `grok` (Specs 004 and 007).
 Writes atomic state to $XDG_RUNTIME_DIR/calm-ai/state.json for the Cinnamon applet.
 
-    python3 -I calm-ai.py --poll           # public status feeds + agy usage if agy is running
+    python3 -I calm-ai.py --poll           # public status feeds + agy/grok usage if that tool is running
     python3 -I calm-ai.py --agy-if-open    # refresh agy usage only if agy is running
     python3 -I calm-ai.py --on-open        # rebuild state; refresh agy if running or unseeded
     python3 -I calm-ai.py --force-agy      # force one agy usage --json fetch now
@@ -36,6 +36,8 @@ STALE_AGE_SECONDS = 1800
 BUSY_TTL_SECONDS = 1800
 AGY_OPEN_TTL_SECONDS = 120
 AGY_STOP_TTL_SECONDS = 60
+GROK_OPEN_TTL_SECONDS = 120
+GROK_USAGE_TIMEOUT = 25
 LOW_THRESHOLD_PCT = 15
 WINDOW_SECONDS = {"5h": 5 * 3600, "week": 7 * 86400}
 WEEK_PACE_SECONDS = 86400
@@ -72,6 +74,7 @@ def detect_tools():
         "agy": bool(find_bin("agy")) and (home / ".gemini" / "antigravity-cli").is_dir(),
         # Codex lives under nvm, outside the timer's PATH, so its sign-in file stands for it. Never opened.
         "codex": (home / ".codex" / "auth.json").is_file(),
+        "grok": bool(find_bin("grok")) and (home / ".grok").is_dir(),
     }
 
 
@@ -247,6 +250,11 @@ def weekly_readings(cache, claude_limits, codex_limits=None):
             frac = b.get("remaining_fraction")
             if (b.get("window") or "").lower() == "weekly" and isinstance(frac, (int, float)):
                 found[key] = [agy.get("updated_at"), 100.0 - float(frac) * 100.0, b.get("reset_time")]
+    grok = cache.get("grok") or {}
+    payload = grok.get("payload") if isinstance(grok.get("payload"), dict) else {}
+    used = payload.get("usedPercent")
+    if isinstance(used, (int, float)) and not isinstance(used, bool):
+        found["grok"] = [grok.get("updated_at"), float(used), payload.get("resetsAt")]
     out = {}
     for key, (read_at, used, resets_at) in found.items():
         read_at, resets_at = parse_timestamp(read_at), parse_timestamp(resets_at)
@@ -363,6 +371,39 @@ def parse_google_incidents(payload, keywords):
                 first_line = first_line[:81].rstrip() + "..."
             return first_line or "Active Gemini service disruption."
     return None
+
+
+def grok_open(proc=Path("/proc")):
+    """Whether a grok of ours is running."""
+    for comm in proc.glob("[0-9]*/comm"):
+        try:
+            if comm.read_text(encoding="utf-8").strip() == "grok" and comm.stat().st_uid == os.getuid():
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+def fetch_grok_usage(runner=subprocess.run):
+    grok_bin = find_bin("grok")
+    if not grok_bin:
+        return None, "unavailable"
+    try:
+        proc = runner([grok_bin, "usage", "--json"], capture_output=True, text=True, timeout=GROK_USAGE_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, "unavailable"
+    if proc.returncode != 0:
+        return None, "unavailable"
+    try:
+        payload = json.loads(proc.stdout)
+    except ValueError:
+        return None, "unavailable"
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        return None, "unavailable"
+    used = payload.get("usedPercent")
+    if not isinstance(used, (int, float)) or isinstance(used, bool):
+        return None, "unavailable"
+    return payload, None
 
 
 def agy_open(proc=Path("/proc")):
@@ -534,6 +575,53 @@ def build_agy_provider(agy_cache, outage_text, now_ts, history=None):
     }
 
 
+def build_grok_provider(grok_cache, now_ts, history=None):
+    """Grok's weekly usage. No status feed and no sessions: detection and usage only (spec 007)."""
+    rows = []
+    payload = grok_cache.get("payload") if isinstance(grok_cache, dict) else None
+    updated_at = parse_timestamp(grok_cache.get("updated_at")) if isinstance(grok_cache, dict) else None
+    local_error = grok_cache.get("local_error") if isinstance(grok_cache, dict) else None
+    if isinstance(payload, dict):
+        used = payload.get("usedPercent")
+        resets_at = parse_timestamp(payload.get("resetsAt"))
+        if resets_at is not None and now_ts >= resets_at:
+            row = {"label": "Weekly", "val": "reset · next turn", "tone": "dim"}
+            row.update(meter("week", None, None, now_ts, "refilled"))
+            row["reset"] = "next turn"
+            rows.append(row)
+        elif isinstance(used, (int, float)) and not isinstance(used, bool):
+            rem = max(0, min(100, round(100.0 - float(used))))
+            clock = format_reset(resets_at, now_ts)
+            if rem == 0:
+                val = f"paused · {clock}" if clock else "paused"
+                tone, state = "strong", "paused"
+            elif rem <= LOW_THRESHOLD_PCT:
+                val = f"{rem}% · {clock}" if clock else f"{rem}%"
+                tone, state = "strong", "low"
+            else:
+                val = f"{rem}% · {clock}" if clock else f"{rem}%"
+                tone, state = "normal", "normal"
+            row = {"label": "Weekly", "val": val, "tone": tone}
+            row.update(meter("week", rem, resets_at, now_ts, state))
+            row["out"] = format_out(
+                run_out("week", float(used), resets_at, updated_at, now_ts, (history or {}).get("grok", ())),
+                now_ts,
+            )
+            rows.append(row)
+
+    age = format_age(now_ts - updated_at) if updated_at else None
+    return {
+        "id": "grok",
+        "name": "Grok",
+        "meta": "unavailable" if local_error else age,
+        "meta_strong": False,
+        "outage": None,
+        "rows": rows,
+        "has_limits": bool(rows),
+        "local_error": local_error,
+    }
+
+
 def pid_alive(pid):
     if not isinstance(pid, int) or pid <= 0:
         return False
@@ -599,6 +687,10 @@ def build_state(cache, claude_limits, sessions, detected, now_ts, history=None, 
         outage = status_cache.get("openai_outage")
         providers.append(build_claude_provider(codex_limits or {}, outage, now_ts, history, "codex", "Codex"))
 
+    if detected.get("grok"):
+        grok_cache = cache.get("grok") if isinstance(cache.get("grok"), dict) else {}
+        providers.append(build_grok_provider(grok_cache, now_ts, history))
+
     offline_flag = bool(status_cache.get("offline"))
     checked_at = parse_timestamp(status_cache.get("checked_at"))
     offline_line = None
@@ -627,7 +719,7 @@ def build_state(cache, claude_limits, sessions, detected, now_ts, history=None, 
     if not providers:
         empty = {
             "title": "No AI tools signed in yet.",
-            "body": "Claude Code, Antigravity and Codex appear here once signed in.",
+            "body": "Claude Code, Antigravity, Codex and Grok appear here once signed in.",
         }
 
     return {
@@ -739,6 +831,30 @@ def refresh_agy_locked(cache, now_ts, force=False, ttl=0):
         return True
 
 
+def refresh_grok_locked(cache, now_ts, force=False, ttl=0):
+    rdir = runtime_dir()
+    rdir.mkdir(parents=True, exist_ok=True)
+    grok_lock = rdir / ".grok.lock"
+    with open(grok_lock, "a+") as fh:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        grok_cache = cache.setdefault("grok", {})
+        last_ts = parse_timestamp(grok_cache.get("updated_at")) or 0
+        if not force and last_ts and (now_ts - last_ts) < ttl:
+            return False
+        payload, err = fetch_grok_usage()
+        if err is None:
+            grok_cache["payload"] = payload
+            grok_cache["updated_at"] = now_ts
+            grok_cache["local_error"] = None
+        else:
+            grok_cache["local_error"] = err
+            grok_cache["last_error_at"] = now_ts
+        return True
+
+
 def format_text(state):
     if state.get("empty"):
         return f"{state['empty']['title']}\n{state['empty']['body']}"
@@ -797,12 +913,16 @@ def main(argv=None):
                 dirty = refresh_agy_locked(cache, now_ts, force=False, ttl=AGY_OPEN_TTL_SECONDS)
             elif never_fetched:
                 dirty = refresh_agy_locked(cache, now_ts, force=True)
+        if detected.get("grok") and grok_open():
+            dirty = refresh_grok_locked(cache, now_ts, force=False, ttl=GROK_OPEN_TTL_SECONDS) or dirty
     else:
         # Default: --poll (slow systemd timer)
         poll_status_feeds(cache, detected, now_ts)
         dirty = True
         if detected.get("agy") and agy_open():
             refresh_agy_locked(cache, now_ts, force=False, ttl=AGY_OPEN_TTL_SECONDS)
+        if detected.get("grok") and grok_open():
+            refresh_grok_locked(cache, now_ts, force=False, ttl=GROK_OPEN_TTL_SECONDS)
 
     if dirty:
         atomic_write_json(sdir / "cache.json", cache)

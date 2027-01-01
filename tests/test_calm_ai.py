@@ -421,6 +421,41 @@ class CalmAITests(unittest.TestCase):
                 self.assertEqual((r.returncode, r.stdout), (0, ""))
                 self.assertEqual(json.loads(path.read_text())["state"] if path.exists() else None, state)
 
+    def test_grok_usage(self):
+        now = 1_766_000_000.0
+        payload = {
+            "status": "ok",
+            "usedPercent": 0.61,
+            "resetsAt": "2027-01-06T14:20:18Z",
+        }
+        provider = calm_ai.build_grok_provider({"payload": payload, "updated_at": now}, now)
+        self.assertEqual(provider["rows"][0]["label"], "Weekly")
+        self.assertEqual(provider["rows"][0]["rem"], 99)
+        self.assertEqual(len(provider["rows"]), 1)
+
+        low = calm_ai.build_grok_provider(
+            {"payload": {"status": "ok", "usedPercent": 90.0, "resetsAt": now + 86400}, "updated_at": now},
+            now,
+        )
+        self.assertEqual(low["rows"][0]["tone"], "strong")
+        state = calm_ai.build_state(
+            {"grok": {"payload": {"status": "ok", "usedPercent": 90.0, "resetsAt": now + 86400}, "updated_at": now}},
+            {},
+            [],
+            {"claude": False, "agy": False, "codex": False, "grok": True},
+            now,
+        )
+        self.assertEqual(state["bar_state"], "low")
+
+        failed = calm_ai.build_grok_provider(
+            {"payload": payload, "updated_at": now, "local_error": "unavailable"},
+            now,
+        )
+        self.assertEqual(failed["meta"], "unavailable")
+        self.assertEqual(failed["rows"][0]["rem"], 99)
+
+        self.assertIsNone(provider["outage"])
+
     def test_codex_setup_keeps_what_is_there(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
