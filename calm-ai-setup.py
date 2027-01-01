@@ -11,7 +11,7 @@ from pathlib import Path
 
 HOME = Path.home()
 HOOK_CMD = "/usr/bin/python3 -I /home/shakil/Projects/calm-desktop/calm-ai-hook.py"
-CLAUDE_EVENTS = ("SessionStart", "UserPromptSubmit", "Notification", "PermissionRequest", "Stop", "SessionEnd")
+CLAUDE_EVENTS = ("SessionStart", "UserPromptSubmit", "Notification", "PermissionRequest", "Stop", "Interrupt", "SessionEnd")
 # agy takes these two as a flat list. One wrong entry makes it reject the whole file, other hooks included.
 AGY_EVENTS = ("PreInvocation", "Stop")
 
