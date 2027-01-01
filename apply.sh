@@ -93,6 +93,17 @@ python3 -I /home/shakil/Projects/calm-desktop/calm-ai-setup.py
 python3 -I /home/shakil/Projects/calm-desktop/codex-setup.py
 python3 -I /home/shakil/Projects/calm-desktop/calm-applet.py calm-ai@calm-desktop
 
+# 5g3. Claude Code: where-we-were, a quiet reminder of the last session when a new one opens.
+# It lives in claude-mods, a private repo; without it this step is skipped. To switch it off, delete the alias in ~/.bashrc.
+if [ -d /home/shakil/Projects/claude-mods/.git ]; then
+  git -C /home/shakil/Projects/claude-mods pull --ff-only
+else
+  GIT_TERMINAL_PROMPT=0 git clone https://github.com/therealshakil/claude-mods.git /home/shakil/Projects/claude-mods
+fi
+if [ -d /home/shakil/Projects/claude-mods/where-we-were ] && ! grep -q 'claude-mods/where-we-were' /home/shakil/.bashrc; then
+  printf '%s\n' '' '# where-we-were: shows the last Claude session when a new one opens. Delete this line to switch it off.' "alias claude='claude --plugin-dir ~/Projects/claude-mods/where-we-were'" >> /home/shakil/.bashrc
+fi
+
 # 5h. Live stats: CPU, memory, network and battery in one applet, in the place of Mint's battery applet,
 # whose controls it keeps. To go back: calm-stats-bar.py --mint. Spec: docs/specs/006-live-stats.md
 python3 -I /home/shakil/Projects/calm-desktop/calm-stats-bar.py
